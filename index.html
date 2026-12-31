@@ -338,6 +338,44 @@ const state = {
 /* ————————————————————————————————————————————————————————————————
    Renderer / scene / camera
    ———————————————————————————————————————————————————————————————— */
+// Fixed objects are registered once, in every 4 m cell their footprint
+// overlaps. No mesh traversal, raycasts or per-frame physics simulation.
+const obstacles = (() => {
+  const cells = new Map();
+  const cell = v => Math.floor(v / 4);
+  function add(x,z,r,season=null) {
+    const item={x,z,r,season}, reach=r+.68;
+    for (let i=cell(x-reach);i<=cell(x+reach);i++) {
+      for (let j=cell(z-reach);j<=cell(z+reach);j++) {
+        const key=i*1024+j;
+        if (!cells.has(key)) cells.set(key,[]);
+        cells.get(key).push(item);
+      }
+    }
+  }
+  function slide(p,x,z,r,fromX,fromZ) {
+    const dx=p.x-x, dz=p.z-z, d2=dx*dx+dz*dz;
+    if (d2>=r*r) return;
+    // A seasonal tree can appear on top of a stationary character. Allow
+    // escape without pushing them sideways as the tree grows.
+    const ax=fromX-x, az=fromZ-z, before=ax*ax+az*az;
+    if (before<1e-10) return;
+    if (dx*ax+dz*az<=0) { p.x=fromX; p.z=fromZ; return; }
+    if (before<r*r && d2>=before) return;
+    const k=Math.sqrt(Math.min(before,r*r)/d2);
+    p.x=x+dx*k; p.z=z+dz*k;
+  }
+  function resolve(p,fromX,fromZ,pair,other) {
+    const group=cells.get(cell(p.x)*1024+cell(p.z));
+    if (group) for (let i=0;i<group.length;i++) {
+      const b=group[i], scale=b.season ? b.season.lastScale : 1;
+      if (scale>.02) slide(p,b.x,b.z,b.r*scale+(pair ? .63 : .245),fromX,fromZ);
+    }
+    if (other) slide(p,other.px,other.pz,.54,fromX,fromZ);
+  }
+  return {add,resolve};
+})();
+
 const canvas = $('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
 const DPR = Math.min(window.devicePixelRatio || 1, 1);
@@ -1079,10 +1117,11 @@ const fireflyFrag = /* glsl */`
   }
 `;
 
+const weatherRandom=mulberry32(89351);
 function seedGeometry(count) {
   const geo = new THREE.BufferGeometry();
   const seeds = new Float32Array(count * 4);
-  for (let i = 0; i < count * 4; i++) seeds[i] = Math.random();
+  for (let i = 0; i < count * 4; i++) seeds[i] = weatherRandom();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
   geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4));
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e7);
@@ -1723,6 +1762,7 @@ const seaScreen = (() => {
   button.rotation.y = faceY;
   scene.add(button);
   S.button = button;
+  obstacles.add(bx,bz,1.65);
 
   const stoneMat = new THREE.MeshLambertMaterial({ color: 0x7d8b96 });
   const stoneDarkMat = new THREE.MeshLambertMaterial({ color: 0x4f5d69, emissive: 0x101a21, emissiveIntensity: 0.55 });
@@ -3124,16 +3164,21 @@ function setRangeFill(el, pct) { el.style.setProperty('--p', clamp(pct, 0, 100).
 
 /* speed */
 ui.speed.addEventListener('input', () => {
+  mp.advanceWeather();
   state.speed = parseFloat(ui.speed.value);
+  mp.editClimate(0);
   ui.speedVal.textContent = (state.speed % 1 === 0 ? state.speed.toFixed(0) : state.speed.toFixed(1)) + '×';
   setRangeFill(ui.speed, (state.speed / 40) * 100);
 });
+[ui.speed,ui.seasonRange,ui.time].forEach((slider,i)=>{
+  slider.addEventListener('change',()=>mp.editClimate(i,true));
+});
 /* season scrubber */
 ui.seasonRange.addEventListener('pointerdown', () => { state.scrubSeason = true; });
-ui.seasonRange.addEventListener('input', () => { state.yearPhase = (parseFloat(ui.seasonRange.value) / 1000) * 4; });
+ui.seasonRange.addEventListener('input', () => { state.yearPhase = (parseFloat(ui.seasonRange.value) / 1000) * 4; mp.editClimate(1); });
 /* time scrubber */
 ui.time.addEventListener('pointerdown', () => { state.scrubTime = true; });
-ui.time.addEventListener('input', () => { state.timeOfDay = parseFloat(ui.time.value); });
+ui.time.addEventListener('input', () => { state.timeOfDay = parseFloat(ui.time.value); mp.editClimate(2); });
 window.addEventListener('pointerup', () => { state.scrubSeason = false; state.scrubTime = false; });
 window.addEventListener('pointercancel', () => { state.scrubSeason = false; state.scrubTime = false; });
 
@@ -3352,11 +3397,11 @@ const _ndc = new THREE.Vector2();
 let pokeSlot = 0;
 let puffT0 = -99;
 function triggerPoke(pt) {
-  const t0 = elapsed;
+  const t0 = mp.weatherTime();
   U.uPoke.value[pokeSlot % 4].set(pt.x, pt.z, t0, 1);
   pokeSlot++;
   puffU.uOrigin.value.set(pt.x, pt.y + 0.32, pt.z);
-  puffT0 = t0;
+  puffT0 = elapsed;
   puffU.uAge.value = 0;
   puffPts.visible = true;
 }
@@ -3977,6 +4022,14 @@ function buildForest() {
     }
   }
   const col = new THREE.Color();
+  // Reuse the rendered trunk transforms and seasonal scale records.
+  for (const r of forest.seasonal) {
+    if (r.arr===trunks || r.arr===conifers) r.arr[r.idx].season=r;
+  }
+  for (const group of [trunks,conifers]) for (const tree of group) {
+    const m=tree.m.elements;
+    obstacles.add(m[12],m[14],Math.hypot(m[0],m[2])*(group===trunks ? .044 : .053),tree.season);
+  }
   const makeIM = (name, geo, mat, insts) => {
     const cells = name.endsWith('shadows') ? [insts] : spatialGroups(insts, it=>it.m.elements, 48);
     return cells.map(cell => {
@@ -4765,6 +4818,7 @@ const mp = (() => {
     if (ui && ui.roamBtn) {
       const spec = S.active && S.role === 'spec';
       ui.roamBtn.disabled = spec;
+      ui.speed.disabled=ui.time.disabled=ui.seasonRange.disabled=spec;
       ui.roamBtn.title = spec ? 'Spectators cannot move the players' : 'Walk through the garden (R)';
     }
   }
@@ -4788,6 +4842,7 @@ const mp = (() => {
       if (S.seatIds[role] !== id) {
         S.seatIds[role] = id;
         const R = S.remote[role];
+        R.weatherAt=null; R.delay=null;
         R.active = !!id; R.hasPose = false; R.lastRx = 0;
       } else {
         S.remote[role].active = !!id;
@@ -4876,6 +4931,118 @@ const mp = (() => {
     c.yaw += Math.atan2(Math.sin(yaw-c.yaw),Math.cos(yaw-c.yaw))*turnBlend;
   }
 
+  // Only edits and existing heartbeats carry climate data. Each slider has
+  // its own logical revision so concurrent edits to different controls merge.
+  const fields = ['speed','yearPhase','timeOfDay'];
+  const versions = [0,0,0], authors = ['','',''];
+  let revision=0, lastEdit=-Infinity, pending=0, lastClimateSend=-Infinity;
+  let weatherStamp=performance.now(), weatherTime=0;
+  let yearError=0, hourError=0, fxError=0;
+  const wrap = (v,n) => (v%n+n)%n;
+  const difference = (a,b,n) => wrap(a-b+n/2,n)-n/2;
+
+  function advanceWeather(seconds) {
+    const days=seconds*state.speed/state.DAY_SECONDS;
+    const ease=Math.min(1,seconds*3);
+    if (!state.scrubSeason && (days || yearError)) {
+      state.yearPhase=wrap(state.yearPhase+days+yearError*ease,4);
+      yearError*=1-ease;
+    }
+    if (!state.scrubTime && (days || hourError)) {
+      state.timeOfDay=wrap(state.timeOfDay+24*days+hourError*ease,24);
+      hourError*=1-ease;
+    }
+    weatherTime+=seconds+fxError*ease;
+    fxError*=1-ease;
+  }
+  S.advanceWeather = (step) => {
+    const now=performance.now();
+    advanceWeather(step ?? Math.max(0,(now-weatherStamp)/1000));
+    weatherStamp=now;
+  };
+  S.weatherTime = () => weatherTime;
+
+  function climatePacket() {
+    const peer=S.remote[S.role==='boy'?'girl':'boy'];
+    S.advanceWeather();
+    const now=weatherStamp;
+    return {v:versions, by:authors, values:[state.speed,state.yearPhase,state.timeOfDay],
+      at:now, fx:weatherTime,
+      echo:peer.weatherAt==null ? null : peer.weatherAt+(now-peer.weatherRx)};
+  }
+  function sendClimate() {
+    clearTimeout(pending); pending=0;
+    if (!S.connected || !S.isPlayer()) return;
+    lastClimateSend=performance.now();
+    S.client.publish(T_ST,JSON.stringify({t:'climate',id:S.cid,role:S.role,
+      climate:climatePacket()}),{qos:0});
+  }
+  S.editClimate = (index,final=false) => {
+    if (index!==2) yearError=0;
+    if (index!==1) hourError=0;
+    if (!S.active || !S.isPlayer()) return;
+    lastEdit=performance.now();
+    versions[index]=++revision;
+    authors[index]=S.cid;
+    const wait=90-(lastEdit-lastClimateSend);
+    if (final || wait<=0) sendClimate();
+    else if (!pending) pending=setTimeout(sendClimate,wait);
+  };
+
+  function receiveClimate(m) {
+    const w=m.climate;
+    if (!w || !Array.isArray(w.v) || !Array.isArray(w.by) || !Array.isArray(w.values) ||
+        !Number.isFinite(w.at) || !Number.isFinite(w.fx) || w.fx<0 || w.fx>1e9) return;
+    for (let i=0;i<3;i++) {
+      if (!Number.isSafeInteger(w.v[i]) || w.v[i]<0 || w.v[i]>1e12 ||
+          typeof w.by[i]!=='string' || w.by[i].length>64 ||
+          !Number.isFinite(w.values[i]) || w.values[i]<0 || w.values[i]>[40,4,24][i]) return;
+    }
+    const r=S.remote[m.role], now=performance.now();
+    if (r.weatherAt!=null && w.at<=r.weatherAt) return;
+    // Echo the sender's monotonically increasing clock minus time in our
+    // browser. This estimates transit without assuming the PCs agree on UTC.
+    r.weatherAt=w.at; r.weatherRx=now;
+    if (S.isPlayer() && Number.isFinite(w.echo)) {
+      const half=(now-w.echo)/2;
+      if (half>0 && half<500) r.delay=r.delay==null ? half : r.delay*.75+half*.25;
+    }
+    const lead=(r.delay ?? 0)/1000;
+    const days=lead*w.values[0]/state.DAY_SECONDS;
+    S.advanceWeather();
+    const leader=m.role==='boy' || (S.role!=='boy' && !S.seatIds.boy);
+    const correct=leader && m.t==='hb' && now-lastEdit>600;
+    let speedChanged=false;
+    for (let i=0;i<3;i++) {
+      const newer=w.v[i]>versions[i] || (w.v[i]===versions[i] && w.by[i]>authors[i]);
+      const same=w.v[i]===versions[i] && w.by[i]===authors[i];
+      if (!newer && !(same && (correct || speedChanged))) continue;
+      revision=Math.max(revision,w.v[i]);
+      versions[i]=w.v[i]; authors[i]=w.by[i];
+      const field=fields[i];
+      if (i===0) {
+        speedChanged=state.speed!==w.values[0];
+        if (speedChanged) {
+          state.speed=w.values[0]; ui.speed.value=String(state.speed);
+          ui.speedVal.textContent=state.speed+'×';
+          setRangeFill(ui.speed,state.speed*2.5);
+        }
+        continue;
+      }
+      const period=i===1 ? 4 : 24;
+      const value=days ? wrap(w.values[i]+days*(i===1?1:24),period) : w.values[i];
+      let error=difference(value,state[field],period);
+      if (newer || speedChanged || !state.speed || Math.abs(error)>period*.03) {
+        state[field]=value; error=0;
+      }
+      if (i===1) yearError=error; else hourError=error;
+    }
+    if (correct) {
+      fxError=w.fx+lead-weatherTime;
+      if (Math.abs(fxError)>.5) { weatherTime+=fxError; fxError=0; }
+    }
+  }
+
   function publishHb() {
     if (!S.client || !S.connected) return;
     try {
@@ -4883,6 +5050,7 @@ const mp = (() => {
       if (S.roleLocked && S.isPlayer()) {
         msg.x = +S.local.x.toFixed(2); msg.z = +S.local.z.toFixed(2);
         msg.yaw = +S.local.yaw.toFixed(3); msg.mode = S.local.mode;
+        msg.climate=climatePacket();
         msg.scr = !!seaScreen.on;                    // the big Sea Story screen is shared by both players
         msg.scrTs = S.scrTs; msg.scrBy = S.scrBy;    // last-toggle-wins register (see S.toggleScreen)
       }
@@ -4935,6 +5103,7 @@ const mp = (() => {
       prunePeers(now); recomputeSeats();
       if (isPlayerRole && S.seatIds[m.role] === m.id) {
         applyPose(m.role, m);
+        receiveClimate(m);
         // players share the big Sea Story screen state: the most recent toggle wins
         const ts = +m.scrTs || 0, by = String(m.scrBy || m.id);
         if (S.isPlayer() && ts > 0 && (ts > S.scrTs || (ts === S.scrTs && by > S.scrBy))) { S.scrTs = ts; S.scrBy = by; adoptScr(m.scr); }
@@ -4946,7 +5115,8 @@ const mp = (() => {
       if (m.role !== 'boy' && m.role !== 'girl') return;
       prunePeers(now); recomputeSeats();
       if (S.seatIds[m.role] !== m.id) return;
-      if (m.t === 'hug') hug.receive(m);
+      if (m.t === 'climate') receiveClimate(m);
+      else if (m.t === 'hug') hug.receive(m);
       else applyPose(m.role,m);
     }
   }
@@ -5258,6 +5428,7 @@ const lounge = (() => {
 
   function makeLounger(s, t) {
     const [x, z] = coast(s, t);
+    for (const offset of [-.56,0,.56]) obstacles.add(x+offset*SEA_X,z+offset*SEA_Z,.67);
     const gy = terrainHeight(x, z);
     const root = new THREE.Group();
     root.position.set(x, gy, z);
@@ -5653,6 +5824,7 @@ function updateCamera(dt, holdDt=dt) {
   if (state.roam) {
     const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
     const r = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+    const fromX=roam.pos.x, fromZ=roam.pos.z;
     const fastStart = keys.has('ShiftLeft') || keys.has('ShiftRight');
     const sy = Math.sin(roam.yaw), cy = Math.cos(roam.yaw);
     let vx = -sy * f + cy * r, vz = -cy * f - sy * r;
@@ -5675,6 +5847,13 @@ function updateCamera(dt, holdDt=dt) {
       roam.held = roam.pace = 0;
     }
     roam.moveX = len > 0.001 ? vx : 0; roam.moveZ = len > 0.001 ? vz : 0;
+    if (roam.moving) {
+      const other=mp.role==='boy'?'girl':'boy';
+      const remote=mp.remote[other];
+      const partner=mp.active && mp.seatIds[other] && remote.hasPose && remote.mode!=='lounge'
+        ? couple.chars[1-mp.charIndex()] : null;
+      obstacles.resolve(roam.pos,fromX,fromZ,!mp.active,partner);
+    }
     // precise collision with the mountain wall on every side: the limit follows the wall's real foot radius
     const rad = Math.hypot(roam.pos.x, roam.pos.z);
     const rLim = mountainFootR(Math.atan2(roam.pos.z, roam.pos.x)) + 1.6;
@@ -5682,6 +5861,10 @@ function updateCamera(dt, holdDt=dt) {
     // let the walkers wander down to the wet sand — but never swim
     const sNow = seaCoord(roam.pos.x, roam.pos.z);
     if (sNow > 46.5) { roam.pos.x -= SEA_X * (sNow - 46.5); roam.pos.z -= SEA_Z * (sNow - 46.5); }
+    // A blocked player only needs idle updates, even with a key held down.
+    if ((roam.pos.x-fromX)**2+(roam.pos.z-fromZ)**2 < 1e-10) {
+      roam.moving=0; roam.sprint=false;
+    }
     // raised third-person viewpoint: trail behind the couple; pitch tilts the whole view freely from
     // looking down over the flowers to looking up into the sky above their heads (the camera itself
     // simply stays above the ground while the view direction tilts up)
@@ -6073,17 +6256,12 @@ function frame(now) {
     if (changed) { onResize(); resCool = now; }
   }
 
-  // advance the continuous cycle
-  if (state.speed > 0) {
-    const dayHoursPerSec = (24 / state.DAY_SECONDS) * state.speed;
-    if (!state.scrubTime) state.timeOfDay = ((state.timeOfDay + dt * dayHoursPerSec) % 24 + 24) % 24;
-    if (!state.scrubSeason) state.yearPhase = ((state.yearPhase + dt * (state.speed / state.DAY_SECONDS)) % 4 + 4) % 4;
-  }
+  mp.advanceWeather();
 
   updateLounge(dt, elapsed);
   updateCamera(dt, Math.min(.25,rawDt));
   updateCouple(dt, elapsed, now);
-  Object.assign(envInfo, updateEnvironment(elapsed));
+  Object.assign(envInfo, updateEnvironment(mp.weatherTime()));
   updateSeaScreen(dt, elapsed);
   cullPlants(); renderer.info.reset(); composer.render();
 
@@ -6207,15 +6385,11 @@ window.__garden = {
   // deterministic single-frame step for automated visual tests (independent of requestAnimationFrame pacing)
   _step(dt) {
     elapsed += dt;
-    if (state.speed > 0) {
-      const dayHoursPerSec = (24 / state.DAY_SECONDS) * state.speed;
-      if (!state.scrubTime) state.timeOfDay = ((state.timeOfDay + dt * dayHoursPerSec) % 24 + 24) % 24;
-      if (!state.scrubSeason) state.yearPhase = ((state.yearPhase + dt * (state.speed / state.DAY_SECONDS)) % 4 + 4) % 4;
-    }
+    mp.advanceWeather(dt);
     updateLounge(dt, elapsed);
     updateCamera(dt);
     updateCouple(dt, elapsed);
-    Object.assign(envInfo, updateEnvironment(elapsed));
+    Object.assign(envInfo, updateEnvironment(mp.weatherTime()));
     updateSeaScreen(dt, elapsed);
     cullPlants(); renderer.info.reset(); composer.render();
   },
