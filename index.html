@@ -127,6 +127,25 @@
   }
 
   /* ————— in-map interaction tip + Roam reticle ————— */
+  #hugBtn {
+    position: fixed; z-index: 8; bottom: 82px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 10px; align-items: center; padding: 10px 15px;
+    color: #fff6f1; font: 500 15px system-ui; letter-spacing: .04em;
+    border: 1px solid #ffcacc98; border-radius: 30px; cursor: pointer;
+    background: rgba(61,31,52,.84); backdrop-filter: blur(12px);
+    box-shadow: 0 5px 22px #34152749;
+  }
+  #hugBtn[hidden] { display: none; }
+  #hugBtn:hover, #hugBtn:focus-visible { background: #823e60; }
+  #hugBtn svg { width: 18px; fill: #ffadc0; }
+  #hugBtn kbd { font: 12px system-ui; border: 1px solid #ffffff63; border-radius: 5px; padding: 1px 5px; }
+  #hugBtn:not([hidden]) ~ #mapTip { bottom: 142px; }
+  body.hugging #hugBtn { bottom: 18px; }
+  body.hugging #reticle, body.hugging #roamHint { opacity: 0; }
+  @media (max-width: 940px) {
+    body.hugging #hud, body.hugging #mpPanel { opacity: .12; }
+    body.hugging #hud:is(:hover,:focus-within) { opacity: 1; }
+  }
   #mapTip {
     position: fixed; z-index: 6; left: 50%; bottom: 76px; transform: translateX(-50%);
     padding: 7px 15px; border-radius: 999px; font-size: 11.5px; letter-spacing: 0.04em; white-space: nowrap;
@@ -237,10 +256,14 @@
       <button class="act" id="roamBtn" title="Walk through the garden (R)">🚶 Roam</button>
       <button class="act" id="fsBtn" title="Toggle fullscreen (F)">⛶ Fullscreen</button>
     </div>
-    <div class="credit">Flowers, trees &amp; shrubs by <b>mint.gg</b> (CC0) · meadow grass by <b>tevy.dev</b> (CC0) · walkers by <b>Gobkit</b> (CC0) · ground textures by <b>Poly Haven</b> (CC0) · <b>three.js</b><br><b>click the blooms to ruffle them</b> · <b>tap the sea rune to open the story screen</b> · 1× = one year in 16 min</div>
+    <div class="credit">Flowers, trees &amp; shrubs by <b>mint.gg</b> (CC0) · meadow grass by <b>tevy.dev</b> (CC0) · ground textures by <b>Poly Haven</b> (CC0) · <b>three.js</b><br><b>click the blooms to ruffle them</b> · <b>tap the sea rune to open the story screen</b> · 1× = one year in 16 min</div>
   </div>
 </div>
 
+<button id="hugBtn" hidden type="button" aria-keyshortcuts="H">
+  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21C9 18 1 13 1 7.5A5.8 5.8 0 0 1 12 5a5.8 5.8 0 0 1 11 2.5C23 13 15 18 12 21Z"/></svg>
+  <span id="hugLabel">Hug</span><kbd aria-hidden="true">H</kbd>
+</button>
 <div id="roamHint" class="hidden"></div>
 <div id="mapTip" class="hidden"></div>
 <div id="reticle" class="hidden"></div>
@@ -278,7 +301,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
@@ -349,9 +372,9 @@ camera.position.set(9, 2.0, 9);
 
 const UP = new THREE.Vector3(0, 1, 0);
 let pixelScale = 1;
-// hardware anti-aliasing: 4× MSAA on the HDR render target (can be disabled with ?msaa=0); 0 falls back to plain
+// hardware anti-aliasing: optional MSAA on the HDR render target (can be disabled with ?msaa=0); 0 falls back to plain
 const WEAK_GPU = /Intel|UHD|HD Graphics|Mali|Adreno|PowerVR|SwiftShader|llvmpipe|Basic Render|Software/i.test(GPU_NAME);
-const MSAA = Math.max(0, Math.min(Math.round(QNUM('msaa', WEAK_GPU ? 2 : 4)), renderer.capabilities.maxSamples || 0));
+const MSAA = Math.max(0, Math.min(Math.round(QNUM('msaa', WEAK_GPU ? 0 : 2)), renderer.capabilities.maxSamples || 0));
 
 /* ————————————————————————————————————————————————————————————————
    Coastline layout — the sea lies exactly toward the sunset (WSW), so the sun
@@ -2922,9 +2945,9 @@ async function loadMintProp(sp) {
   im.receiveShadow = false;
   im.frustumCulled = true;
   im.computeBoundingSphere();
-  scene.add(im);
+  const batches = addPlantBatches(im);
 
-  plantRuntime.push({ sp, mat, meshes: [im], tintMats: sp.tintSeason ? [mat] : null, local: mat.userData.floralia, lastBloom: -1, lastOpen: -1 });
+  plantRuntime.push({ sp, mat, meshes: batches, tintMats: sp.tintSeason ? [mat] : null, local: mat.userData.floralia, lastBloom: -1, lastOpen: -1 });
   loadedInfo[sp.key] = { instances: list.length, trisK: Math.round((tris * list.length) / 1000), season: sp.season !== undefined ? sp.season : (sp.seasons || []).join('') };
 }
 
@@ -3033,8 +3056,7 @@ async function loadTevy(sp) {
     im.receiveShadow = false;
     im.frustumCulled = true;
     im.computeBoundingSphere();
-    scene.add(im);
-    created.push(im);
+    created.push(...addPlantBatches(im));
     locals.push(mat.userData.floralia);
   }
   plantRuntime.push({ sp, mat: null, meshes: created, tintMats, locals, lastBloom: -1, lastOpen: -1 });
@@ -3047,20 +3069,20 @@ async function loadTevy(sp) {
 // multisampled HDR render target → every pass reads resolved, anti-aliased pixels (smooth petals, grass, mountains, walkers)
 const composerRT = new THREE.WebGLRenderTarget(window.innerWidth * DPR, window.innerHeight * DPR, { type: THREE.HalfFloatType, samples: MSAA });
 const composer = new EffectComposer(renderer, composerRT);
-composer.setPixelRatio(DPR);
+renderer.info.autoReset = false;
+// Neither RenderPass nor bloom swaps buffers. Output writes directly to screen.
+composer.writeBuffer.samples = 0;
+composer.writeBuffer.depthBuffer = false;
 composer.setSize(window.innerWidth, window.innerHeight);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.5, 0.56, 0.78);
 composer.addPass(bloom);
-composer.addPass(new OutputPass());
-// final HDR-style colour grade (vibrance + S-curve contrast + warm highlights, cool shadows, soft vignette)
-composer.addPass(new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uSat: { value: 1.22 }, uCon: { value: 1.06 }, uVig: { value: 0.15 } },
-  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uSat; uniform float uCon; uniform float uVig; varying vec2 vUv;
-    void main() {
-      vec3 c = texture2D(tDiffuse, vUv).rgb;
+// OutputPass in three r169 ends with the display colour conversion.
+const output = new OutputPass();
+output.needsSwap = false;
+output.material.fragmentShader = output.material.fragmentShader.replace(/}\s*$/, `
+      const float uSat=1.22, uCon=1.06, uVig=.15;
+      vec3 c=gl_FragColor.rgb;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
       float sat = mx > 0.0001 ? (mx - mn) / mx : 0.0;
@@ -3072,8 +3094,8 @@ composer.addPass(new ShaderPass({
       vec2 q = vUv - 0.5;
       c *= 1.0 - uVig * smoothstep(0.38, 0.86, length(q));
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
-    }`,
-}));
+    }`);
+composer.addPass(output);
 
 /* ════════════════════════════════════════════════════════════════════════
    CONTROLS & HUD
@@ -3139,11 +3161,11 @@ ui.fsBtn.addEventListener('click', toggleFullscreen);
 
 /* roam mode */
 const keys = new Set();
-const roam = { yaw: 0, pitch: 0.16, pos: new THREE.Vector3(), bobT: 0, locked: false, moving: 0, sprint: false, heading: 0, moveX: 0, moveZ: 0 };
+const roam = { yaw: 0, pitch: 0.16, pos: new THREE.Vector3(), held: 0, pace: 0, locked: false, moving: 0, sprint: false, heading: 0, moveX: 0, moveZ: 0 };
 const _eul = new THREE.Euler(0, 0, 0, 'YXZ');
 
 function roamHintText() {
-  return `<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk &nbsp;·&nbsp; <kbd>mouse</kbd> look &nbsp;·&nbsp; <kbd>Shift</kbd> sprint &nbsp;·&nbsp; <kbd>click</kbd> ruffle blooms &nbsp;·&nbsp; <kbd>R</kbd> / <kbd>Esc</kbd> leave roam`;
+  return `<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> hold to sprint &nbsp;·&nbsp; <kbd>mouse</kbd> look &nbsp;·&nbsp; <kbd>Shift</kbd> sprint sooner &nbsp;·&nbsp; <kbd>click</kbd> ruffle blooms &nbsp;·&nbsp; <kbd>R</kbd> / <kbd>Esc</kbd> leave roam`;
 }
 function refreshHint() {
   const LY = window.__garden && window.__garden.lounge;
@@ -3190,6 +3212,7 @@ function enterRoam(lock = true) {
   requestLock();
 }
 function exitRoam() {
+  keys.clear(); roam.held=roam.pace=roam.moving=0; roam.sprint=false;
   if (mp.active) {
     // 2-player mode: simply leave the third-person view; the character stays where it is
     state.roam = false;
@@ -3249,6 +3272,11 @@ window.addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
     if (e.code === 'KeyR' || e.code === 'KeyF') { /* allow shortcuts below */ } else return;
   }
+  if (e.code==='KeyH' && !e.ctrlKey && !e.altKey && !e.metaKey && !$('hugBtn').hidden) {
+    if (!e.repeat) { tap.play(1); hug.toggle(); }
+    return;
+  }
+  if (hug.active && e.repeat && !keys.has(e.code)) return;
   if (seaScreenKey(e)) return;
   if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey) { toggleFullscreen(); return; }
   if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey) { if (state.roam) exitRoam(); else enterRoam(); return; }
@@ -3261,7 +3289,7 @@ window.addEventListener('keydown', (e) => {
   }
 });
 window.addEventListener('keyup', (e) => { keys.delete(e.code); });
-window.addEventListener('blur', () => keys.clear());
+window.addEventListener('blur', () => { keys.clear(); roam.held=roam.pace=roam.moving=0; roam.sprint=false; });
 
 /* ════════════════════════════════════════════════════════════════════════
    SOFT UI TAP — a tiny synthesized "tok" (no assets) on every button click
@@ -3476,14 +3504,14 @@ function seaScreenKey(e) {
    ════════════════════════════════════════════════════════════════════════ */
 /* ════════════════════════════════════════════════════════════════════════
    THE FOREST — lush, realistic 3D trees built procedurally once at load time:
-   • tapered, multi-level branching trunks (merged BufferGeometry, one InstancedMesh for every broadleaf tree)
+   • tapered, multi-level branching trunks (merged BufferGeometry, shared by broadleaf trees)
    • canopies of intersecting alpha-tested leaf cards (procedural 512² leaf-cluster textures, crisp cut-out alpha)
      arranged in puffy spherical clusters with spherical normal transfer, per-cluster instance colours for
      season tints, blossom colours and inner-crown ambient occlusion
    • leaf-card wind sway + soft back-lit translucency in a small onBeforeCompile shader tweak
    • conifers (snow-laden spruce) as one instanced tiered-card geometry
    • soft contact-shadow blobs under every tree instead of costly canopy shadow-map casting
-   → the whole forest renders in 5 draw calls and ≈ 800 triangles per tree.
+   → shared geometry in spatial batches lets the camera skip offscreen trees.
    ════════════════════════════════════════════════════════════════════════ */
 const FOREST_SEASON = [
   [0.34, 0.96, 0.13],   // spring — fresh vivid green
@@ -3803,6 +3831,79 @@ function makeForestFoliageMaterial(tex, swayAmp) {
   mat.needsUpdate = true;
   return mat;
 }
+function spatialGroups(items, position, size) {
+  const cells = new Map();
+  for (const item of items) {
+    const p = position(item);
+    const key = Math.floor(p[12]/size) + ',' + Math.floor(p[14]/size);
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(item);
+  }
+  return [...cells.values()];
+}
+
+// Large flower drifts overlap the camera even when most individual flowers
+// are behind it. Pack visible transforms in-place and upload only on change.
+const plantBatches = [], viewFrustum = new THREE.Frustum(), viewProjection = new THREE.Matrix4();
+function addPlantBatches(im) {
+  scene.add(im);
+  const g = im.geometry, vertices = g.index ? g.index.count : g.attributes.position.count;
+  if (!im.castShadow && im.count >= 12 && vertices*im.count >= 60000) {
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const matrix = new THREE.Matrix4();
+    // Each mesh can pack different slots, even when the source arrays were shared.
+    const phase = g.attributes.aPhase.clone().setUsage(THREE.DynamicDrawUsage);
+    const hue = g.attributes.aHue.clone().setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('aPhase',phase);
+    g.setAttribute('aHue',hue);
+    const instances = Array.from({length:im.count}, (_,i)=>{
+      im.getMatrixAt(i,matrix);
+      const bounds = g.boundingSphere.clone().applyMatrix4(matrix);
+      bounds.radius += .85; // wind and touch displacement
+      return {bounds, phase:phase.getX(i), hue:hue.getX(i), data:im.instanceMatrix.array.slice(i*16,i*16+16)};
+    });
+    im.boundingSphere.radius += .85;
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    plantBatches.push({im,phase,hue,instances,slots:instances.slice(),limit:im.count});
+  }
+  return [im];
+}
+function cullPlants() {
+  camera.updateMatrixWorld();
+  viewFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  for (const batch of plantBatches) {
+    const {im,phase,hue,instances,slots,limit} = batch;
+    if (!im.visible) continue;
+    let n=0, dirty=false;
+    for (let i=0;i<limit;i++) {
+      const item=instances[i];
+      if (!viewFrustum.intersectsSphere(item.bounds)) continue;
+      if (slots[n]!==item) {
+        slots[n]=item;
+        phase.setX(n,item.phase);
+        hue.setX(n,item.hue);
+        im.instanceMatrix.array.set(item.data,n*16);
+        dirty=true;
+      }
+      n++;
+    }
+    im.count=n;
+    if (dirty) {
+      im.instanceMatrix.needsUpdate=true;
+      phase.needsUpdate=true;
+      hue.needsUpdate=true;
+    }
+  }
+}
+function thinPlants(pattern,ratio) {
+  for (const m of scene.children) {
+    if (!m.isInstancedMesh || !pattern.test(m.name)) continue;
+    const batch=plantBatches.find(b=>b.im===m);
+    if (batch) batch.limit=Math.ceil(batch.limit*ratio);
+    else m.count=Math.ceil(m.count*ratio);
+  }
+}
+
 function buildForest() {
   if (forest.ready) return;
   const leafTexA = makeLeafClusterTexture('A');
@@ -3876,22 +3977,22 @@ function buildForest() {
     }
   }
   const col = new THREE.Color();
-  const makeIM = (name, geo, mat, insts, order) => {
-    const im = new THREE.InstancedMesh(geo, mat, Math.max(1, insts.length));
-    im.name = name;
-    for (let i = 0; i < insts.length; i++) {
-      im.setMatrixAt(i, insts[i].m);
-      col.setRGB(insts[i].c[0], insts[i].c[1], insts[i].c[2]);
-      im.setColorAt(i, col);
-    }
-    im.count = insts.length;
-    im.instanceMatrix.needsUpdate = true;
-    if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    im.frustumCulled = true; im.castShadow = false; im.receiveShadow = false;
-    im.computeBoundingSphere();
-    scene.add(im); return im;
+  const makeIM = (name, geo, mat, insts) => {
+    const cells = name.endsWith('shadows') ? [insts] : spatialGroups(insts, it=>it.m.elements, 48);
+    return cells.map(cell => {
+      const im = new THREE.InstancedMesh(geo,mat,cell.length);
+      im.name = name;
+      cell.forEach((it,i)=>{
+        it.batch = im; it.slot = i;
+        im.setMatrixAt(i,it.m);
+        im.setColorAt(i,col.fromArray(it.c));
+      });
+      im.computeBoundingSphere();
+      im.boundingSphere.radius += 2;
+      scene.add(im);
+      return im;
+    });
   };
-  // —— 5 draw calls for the entire forest ——
   const trunkMat = new THREE.MeshLambertMaterial({ map: bark.map, bumpMap: bark.bump, bumpScale: 0.9, color: 0xffffff });
   trunkMat.customProgramCacheKey = () => 'floralia-forest-bark';
   const imTrunks = makeIM('floralia-forest-trunks', trunkGeo, trunkMat, trunks);
@@ -3904,10 +4005,10 @@ function buildForest() {
   const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0.8, color: 0x0a1408, toneMapped: false });
   const shadowGeo = new THREE.PlaneGeometry(1, 1); shadowGeo.rotateX(-Math.PI / 2);
   const imShadows = makeIM('floralia-forest-shadows', shadowGeo, shadowMat, shadows);
-  imShadows.renderOrder = 2;
+  imShadows[0].renderOrder = 2;
   forest.groups = { leafA, leafB, trunks, conifers, shadows, imLeafA, imLeafB, imConifer, imTrunks, imShadows };
   forest.tris = Math.round((trunks.length * (trunkGeo.attributes.position.count / 3)) + ((leafA.length + leafB.length) * (clusterGeo.attributes.position.count / 3)) + conifers.length * (trunkGeoConifer.attributes.position.count / 3));
-  loadedInfo.trees = { instances: forest.trees, clusters: forest.clusters, trisK: Math.round(forest.tris / 1000), drawCalls: 5 };
+  loadedInfo.trees = { instances: forest.trees, clusters: forest.clusters, trisK: Math.round(forest.tris / 1000), batches: imTrunks.length+imLeafA.length+imLeafB.length+imConifer.length+1 };
   forest.ready = true;
   applyForestSeason([1, 0, 0, 0]);
 }
@@ -3920,47 +4021,36 @@ function applyForestSeason(w) {
   for (let k = 0; k < 4; k++) { const s = FOREST_SEASON[k]; r += w[k] * s[0]; g += w[k] * s[1]; b += w[k] * s[2]; }
   const col = forest._col || (forest._col = new THREE.Color());
   const groups = forest.groups;
-  let dirtyA = false, dirtyB = false;
   for (const e of forest.seasonEntries) {
-    const cr = r * e.mr, cg = g * e.mg, cb = b * e.mb;
-    col.setRGB(cr, cg, cb);
-    if (e.arr === groups.leafA) { groups.imLeafA.setColorAt(e.entry.idx, col); dirtyA = true; }
-    else { groups.imLeafB.setColorAt(e.entry.idx, col); dirtyB = true; }
+    const it = e.arr[e.entry.idx];
+    it.batch.setColorAt(it.slot,col.setRGB(r*e.mr,g*e.mg,b*e.mb));
   }
-  if (dirtyA && groups.imLeafA.instanceColor) groups.imLeafA.instanceColor.needsUpdate = true;
-  if (dirtyB && groups.imLeafB.instanceColor) groups.imLeafB.instanceColor.needsUpdate = true;
+  for (const group of [groups.imLeafA,groups.imLeafB])
+    for (const batch of group) batch.instanceColor.needsUpdate = true;
   // seasonal species fade in with their season and vanish afterwards (spring blossom trees disappear in autumn,
   // the snow-laden spruce & winter oak only appear in winter …)
   const dm = forest._dm || (forest._dm = new THREE.Matrix4());
-  let dT = false, dA = false, dB = false, dC = false, dS = false;
+  const dirty = new Set();
   for (const rec of forest.seasonal) {
     let sw = 0; for (const sn of rec.seasons) sw += w[sn];
     const v = ss(0.14, 0.52, sw);
+    if (v === rec.lastScale) continue;
+    rec.lastScale = v;
     if (v <= 0.02) dm.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     else {
       const e = rec.m.elements, d = dm.elements;
       for (let i = 0; i < 16; i++) d[i] = e[i];
       d[0] *= v; d[1] *= v; d[2] *= v; d[4] *= v; d[5] *= v; d[6] *= v; d[8] *= v; d[9] *= v; d[10] *= v;
     }
-    if (rec.arr === groups.leafA) { groups.imLeafA.setMatrixAt(rec.idx, dm); dA = true; }
-    else if (rec.arr === groups.leafB) { groups.imLeafB.setMatrixAt(rec.idx, dm); dB = true; }
-    else if (rec.arr === groups.trunks) { groups.imTrunks.setMatrixAt(rec.idx, dm); dT = true; }
-    else if (rec.arr === groups.conifers) { groups.imConifer.setMatrixAt(rec.idx, dm); dC = true; }
-    else { groups.imShadows.setMatrixAt(rec.idx, dm); dS = true; }
+    const it = rec.arr[rec.idx];
+    it.batch.setMatrixAt(it.slot,dm);
+    dirty.add(it.batch);
   }
-  if (dT && groups.imTrunks.instanceMatrix) groups.imTrunks.instanceMatrix.needsUpdate = true;
-  if (dA && groups.imLeafA.instanceMatrix) groups.imLeafA.instanceMatrix.needsUpdate = true;
-  if (dB && groups.imLeafB.instanceMatrix) groups.imLeafB.instanceMatrix.needsUpdate = true;
-  if (dC && groups.imConifer.instanceMatrix) groups.imConifer.instanceMatrix.needsUpdate = true;
-  if (dS && groups.imShadows.instanceMatrix) groups.imShadows.instanceMatrix.needsUpdate = true;
+  for (const batch of dirty) batch.instanceMatrix.needsUpdate = true;
 }
 
 /* ════════════════════════════════════════════════════════════════════════
-   THE WALKING COUPLE — two cute, rigged & animated CC0 characters by Gobkit:
-   a gardener (FarmHand) and a flower-seller (FlowerSeller). In the free-orbit
-   view they stroll a looping path through the flowers; in Roam they are the
-   player. Each has an independent stride phase, the flower-seller starts,
-   stops and turns a beat later, and she trails a step behind while walking.
+   THE WALKING COUPLE — independent terrain-aware rigs
    ════════════════════════════════════════════════════════════════════════ */
 const couple = {
   ready: false, group: new THREE.Group(), chars: [],
@@ -3993,69 +4083,206 @@ function makeWalkerShadow() {
   return m;
 }
 
-async function loadCouple() {
-  if (QS.get('nowalkers') === '1') { couple.ready = false; loadedInfo.walkers = { instances: 0, trisK: 0, season: 'off' }; return; }
-  // Cute, friendly CC0 walkers by Gobkit (one skinned mesh + one atlas each, no backpacks):
-  // a gardener in blue overalls with a straw hat & watering can, and a flower-seller in a flower crown.
-  const defs = [
-    { name: 'FarmHand', url: 'https://gobkit.com/freebies/human017/FarmHand.glb', height: 1.92, side: -0.35, lead: 0.07, trail: 0.00,
-      rate: 13.0, turnRate: 9.0, look: 0.0, phase: 0.0, startDelay: 0.0, stopDelay: 0.02 },
-    { name: 'FlowerSeller', url: 'https://gobkit.com/freebies/human026/FlowerSeller.glb', height: 1.82, side: 0.35, lead: 0.02, trail: 0.30,
-      rate: 4.6, turnRate: 4.2, look: 0.065, phase: 0.43, startDelay: 0.16, stopDelay: 0.10 },
-  ];
-  const gltfs = await Promise.all(defs.map((d) => gltfLoader.loadAsync(d.url)));
-  let tris = 0;
-  gltfs.forEach((gltf, i) => {
-    const d = defs[i];
-    const root = gltf.scene;
-    root.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(root), size = new THREE.Vector3(); box.getSize(size);
-    const scl = d.height / Math.max(0.3, size.y);
-    root.scale.setScalar(scl);
-    const minY = box.min.y * scl;
-    let walkerMat = null;
-    root.traverse((o) => {
-      if (o.isMesh) {
-        o.frustumCulled = false;
-        if (o.geometry) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
-        const src = o.material;
-        // light Lambert material (same atlas texture) keeps the skinned walkers cheap on old GPUs; a warm
-        // self-fill (emissive map) keeps their faces & clothes friendly in open shade instead of turning blue
-        if (src && !Array.isArray(src)) {
-          const m = new THREE.MeshLambertMaterial({
-            map: src.map || null, color: 0xffffff,
-            emissive: new THREE.Color(1.0, 0.94, 0.86), emissiveMap: src.map || null, emissiveIntensity: 0.30,
-          });
-          m.name = 'floralia-walker-' + i;
-          o.material = m;
-          if (!walkerMat) walkerMat = m;
-          for (const mk of ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'bumpMap']) {
-            const tx = src[mk];
-            if (tx && tx !== src.map) { try { tx.dispose(); } catch (e) {} }
+// Elliptical cross sections in metres. Batch all surfaces on each joint into one mesh.
+function makeWalker(girl) {
+  const root = new THREE.Group(), scale = girl ? .94 : 1;
+  root.scale.setScalar(scale);
+  const mat = new THREE.MeshLambertMaterial({vertexColors:true, emissive:0x241a20});
+  const skin=0xdf946c, hair=0x211820, shirt=girl?0x941444:0xec9eb8, seam=girl?0x671033:0xc77b98;
+  const pants=girl?0x272334:0x29293f, shoe=girl?0xe480a1:0x555975;
+  let tris=0;
+  let head=false;
+  function joint(parent,x,y,z,build) {
+    const p=[], rgb=[], idx=[];
+    function loft(color, rings, n=14, sculpt=null) {
+      const base=p.length/3, col=new THREE.Color(color);
+      rings.forEach(([h,w,d,cx=0,cz=0],j)=>{
+        for(let k=0;k<n;k++){
+          const a=k*2*Math.PI/n, x=Math.sin(a), front=Math.cos(a);
+          const relief=sculpt && front>0 ? sculpt(w*x,h) : 0;
+          if(head) p.push((cx+w*x)*1.16,1.61+(h-1.666)*1.16,(cz+d*front+relief)*1.12);
+          else p.push(cx+w*x,h,cz+d*front+relief);
+          rgb.push(col.r,col.g,col.b);
+          if(j){
+            const i=base+j*n+k, b=base+j*n+(k+1)%n;
+            idx.push(i-n,b-n,i,b-n,b,i);
           }
-          try { src.dispose && src.dispose(); } catch (e) {}
+        }
+      });
+    }
+    function oval(color,x,y,z,w,h,d,n=12) {
+      loft(color,Array.from({length:9},(_,i)=>{
+        const a=(i-4)*Math.PI/8;
+        return [y+h*Math.sin(a),w*Math.cos(a),d*Math.cos(a),x,z];
+      }),n);
+    }
+    // Curved strips give the eyelids, brows and lips real depth without
+    // extra materials or separate draw calls.
+    function ribbon(color,center,width,mid,radius,depth){
+      const col=new THREE.Color(color);
+      for(let j=0;j<=24;j++){
+        const t=j/12-1, x=center+t*width;
+        for(let k=0;k<=4;k++){
+          const v=k/2-1, y=mid(t)+radius(t)*v, i=p.length/3;
+          p.push(x*1.16,1.61+(y-1.666)*1.16,(depth(x,y)+.0004*(1-v*v))*1.12);
+          rgb.push(col.r,col.g,col.b);
+          if(j&&k)idx.push(i-6,i-1,i,i-6,i,i-5);
         }
       }
-    });
-    couple.group.add(root);
-    const mixer = new THREE.AnimationMixer(root);
-    const pick = (strict, loose) => gltf.animations.find((a) => strict.test(a.name)) || gltf.animations.find((a) => loose.test(a.name)) || gltf.animations[0];
-    const walkClip = pick(/^Walk$/i, /walk/i), idleClip = pick(/^Idle$/i, /idle/i), runClip = gltf.animations.find((a) => /^Run$/i.test(a.name));
-    const actions = {
-      idle: mixer.clipAction(idleClip), walk: mixer.clipAction(walkClip),
-      run: runClip ? mixer.clipAction(runClip) : null,
-    };
-    actions.walk.play();
-    actions.walk.time = d.phase * actions.walk.getClip().duration;
-    const shadow = makeWalkerShadow(); scene.add(shadow);
-    couple.chars.push({
-      root, mixer, actions, mat: walkerMat, mode: 'walk', wantMode: 'walk', gaitDelay: 0,
-      phase: d.phase, startDelay: d.startDelay, stopDelay: d.stopDelay,
-      side: d.side, lead: d.lead, trail: d.trail, trailSm: d.trail > 0 ? 1 : 0,
-      rate: d.rate, turnRate: d.turnRate, look: d.look, minY, shadow,
-      px: couple.pos.x, pz: couple.pos.z, py: 0, yaw: couple.yaw,
-    });
+    }
+    build(loft,oval,ribbon);
+    const geo=new THREE.BufferGeometry();
+    for(const [name,data,size] of [['position',p,3],['color',rgb,3]])
+      geo.setAttribute(name,new THREE.Float32BufferAttribute(data,size));
+    geo.setIndex(idx);geo.computeVertexNormals();tris+=idx.length/3;
+    const m=new THREE.Mesh(geo,mat);parent.add(m);m.position.set(x,y,z);return m;
+  }
+  const body=new THREE.Group();root.add(body);
+  const width=girl?.87:1;
+  joint(body,0,0,0,(l,o,ribbon)=>{
+    o(pants,0,.965,-.008,.178,.125,.122);
+    l(shirt,[[.975,0,0],[.98,.194,.136],[1.01,.196,.137],[1.09,.18*width,.12],[1.145,.178*width,.122],[1.17,.184*width,.124],[1.19,.178*width,.12],[1.31,.207*width,.136],[1.38,.223*width,.145],[1.47,.225*width,.123],[1.51,.20*width,.11],[1.55,.108,.088],[1.56,0,0]],24);
+    l(skin,[[1.5,.086,.08],[1.59,.059,.057],[1.72,.058,.058]]);
+    l(seam,[[.985,.005,.004,0,.136],[1.15,.005,.004,0,.123],[1.38,.005,.004,0,.146],[1.49,.005,.004,0,.12]]);
+    l(skin,[[1.432,0,0,0,.14],[1.5,.052,.023,0,.112],[1.54,.065,.028,0,.081],[1.57,.048,.026,0,.045]]);
+    for(let i=0;i<6;i++)o(girl?0x53112c:0xffdfd9,0,1.026+i*.081,[.136,.123,.125,.135,.144,.14][i],.008,.008,.006,8);
+    for(const s of [-1,1]){
+      l(shirt,[[1.425,0,0,.09*s,.143],[1.51,.046,.019,.071*s,.107],[1.573,.025,.03,.068*s,.056],[1.58,0,0,.068*s,.054]]);
+    }
+    head=true;
+    for(const s of [-1,1]){
+      o(skin,.096*s,1.765,.002,.016,.031,.021);
+      o(0xba6d50,.105*s,1.765,.012,.005,.017,.007,8);
+      if(girl)o(0xffbc54,.107*s,1.733,.015,.009,.014,.009);
+    }
+    // Sculpt a continuous facial surface. Each row describes height, half width,
+    // depth and centre. The features below follow the same surface in profile.
+    const profile=[
+      [1.663,.006,.011,.069],[1.669,.032,.039,.055],
+      [1.684,girl?.052:.061,.065,.035],[1.708,girl?.072:.079,.085,.018],
+      [1.735,.087,.099,.007],[1.755,.094,.102,.002],[1.78,.096,.104,0],
+      [1.81,.096,.107,-.002],[1.842,.092,.1,-.004],[1.875,.071,.077,-.01],[1.9,.002,.002,-.01]
+    ];
+    const gauss=(a,b)=>Math.exp(-a*a-b*b);
+    function sculpt(x,y){
+      const r=Math.abs(x);
+      const bridge=gauss(x/.012,(y-1.758)/.035);
+      const tip=gauss(x/.014,(y-1.737)/.011);
+      return (girl?.012:.015)*bridge+(girl?.015:.018)*tip
+        +.007*gauss((r-.012)/.007,(y-1.734)/.006)
+        -.006*gauss((r-.037)/.023,(y-1.768)/.013)
+        +.005*gauss((r-.044)/.029,(y-1.747)/.016)
+        +.004*gauss((r-.036)/.025,(y-1.788)/.009)
+        +.004*gauss(x/.03,(y-1.707)/.016);
+    }
+    function faceZ(x,y){
+      let i=1;
+      while(profile[i][0]<y)i++;
+      const a=profile[i-1], b=profile[i], t=(y-a[0])/(b[0]-a[0]);
+      const w=a[1]+t*(b[1]-a[1]), d=a[2]+t*(b[2]-a[2]);
+      return a[3]+t*(b[3]-a[3])+d*Math.sqrt(Math.max(0,1-(x/w)**2))+sculpt(x,y);
+    }
+    const rows=[profile[0]];
+    for(let i=1;i<profile.length;i++){
+      const a=profile[i-1], b=profile[i], count=i>=3&&i<=7?6:2;
+      for(let j=1;j<=count;j++) rows.push(b.map((v,k)=>a[k]+(v-a[k])*j/count));
+    }
+    l(skin,rows.map(([y,w,d,z])=>[y,w,d,0,z]),64,sculpt);
+    const eyeY=1.767, eyeX=.036, eyeW=girl?.021:.0195;
+    for(const s of [-1,1]){
+      const pupil=s*.036;
+      const lid=x=>eyeY+.002*s*x;
+      const eyeDepth=(x,y)=>faceZ(x,y)+.0018+.0045*Math.max(0,1-((x-s*eyeX)/eyeW)**2-((y-eyeY)/.012)**2);
+      ribbon(0xffede0,s*eyeX,eyeW,lid,t=>(girl?.009:.0075)*(1-t*t),eyeDepth);
+      for(const [color,r,offset] of [[0x43241f,.0079,.0007],[0x1b1118,.0047,.0014]]){
+        ribbon(color,pupil,r,()=>eyeY,t=>r*Math.sqrt(1-t*t),(x,y)=>eyeDepth(x,y)+offset);
+      }
+      o(0xfffaf2,pupil-.0024,eyeY+.0027,eyeDepth(pupil-.0024,eyeY+.0027)+.0015,.00155,.00155,.0013,6);
+      ribbon(hair,s*eyeX,eyeW+.001,t=>lid(t)+(girl?.009:.0075)*(1-t*t),
+        t=>.0017*(1-.55*t*t),(x,y)=>eyeDepth(x,y)+.0012);
+      ribbon(0x321c20,s*.038,.026,t=>1.788+.005*(1-t*t)-.001*s*t,
+        t=>(girl?.003:.004)*(1-.75*t*t-.21*s*t),(x,y)=>faceZ(x,y)+.0018);
+      o(0x8c483a,s*.009,1.732,faceZ(s*.009,1.732)+.0005,.0036,.0016,.0018,8);
+    }
+    const smile=t=>1.708+(girl?.008:.005)*t*t, mouth=girl?.029:.028;
+    ribbon(girl?0xb74452:0xa34f46,0,mouth,t=>smile(t)+.002*(1-t*t),
+      t=>(.003+.0016*Math.sin(5*t)**2)*(1-t*t),(x,y)=>faceZ(x,y)+.0025);
+    ribbon(girl?0xde676a:0xc77561,0,mouth,t=>smile(t)-.003*(1-t*t),
+      t=>.0037*(1-t*t),(x,y)=>faceZ(x,y)+.003);
+    ribbon(0x6e2e31,0,mouth,smile,t=>.0012*(1-t*t),(x,y)=>faceZ(x,y)+.004);
+
+    o(hair,0,1.801,-.043,.115,.121,.099,24);
+    o(hair,0,1.86,-.005,.11,.068,.105,20);
+    if(girl){
+      head=false;
+      l(hair,[[1.285,0,0,.019,-.153],[1.335,.117,.042,.012,-.15],[1.46,.16,.065,0,-.125],[1.59,.142,.072,0,-.105],[1.72,.128,.077,0,-.075],[1.82,.114,.071,0,-.055],[1.91,0,0]],24);
+      head=true;
+      for(const s of [-1,1]){
+        l(hair,[[1.36,0,0,.15*s,.113],[1.46,.035,.034,.135*s,.112],[1.56,.043,.05,.115*s,.064],[1.68,.033,.061,.111*s,-.003],[1.81,.025,.069,.103*s,.005],[1.877,.037,.066,.074*s,.021],[1.92,0,0,.025*s,0]]);
+      }
+      head=false;
+      for(const s of [-1,1]) l(0xffe6c8,[[1.034,.017,.009, .32,.12*s],[1.36,.017,.009,.216,.135*s],[1.507,.017,.01,.169,.082*s],[1.53,.017,.011,.169,0]]);
+      l(0xffdfbf,[[.786,0,0,.33],[.8,.063,.143,.33],[.84,.07,.155,.33],[1.093,.048,.131,.32],[1.10,0,0,.32]]);
+    }else{
+      // Side-swept fringe with overlapping locks.
+      for(let i=-3;i<=3;i++){
+        const h=1.871-.003*i*i+.004*i;
+        l(i%2?hair:0x2b2029,[
+          [h-.044,0,0,i*.024+.013,.094-.006*i*i],
+          [h-.032,.024,.029,i*.024+.007,.081-.005*i*i],
+          [h-.009,.039,.052,i*.024,.065-.004*i*i],
+          [h+.023,.043,.061,i*.022-.014,.039],
+          [h+.043,.03,.041,i*.02-.022,.022],
+          [h+.052,0,0,i*.019-.026,.006]]);
+      }
+    }
   });
+  head=false;
+  const legs=[];
+  for(const s of [-1,1]){
+    const arm=joint(body,s*.205*width,1.45,0,(l,o)=>{
+      l(shirt,[[-.325,.06,.066,.042*s],[-.29,.072,.076,.043*s],[-.25,.067,.069,.04*s],[-.15,.071,.078,.03*s],[-.03,.077,.085],[.03,.068,.072],[.067,.038,.045],[.076,0,0]]);
+    });
+    const wrist=joint(arm,.042*s,-.298,0,(l,o)=>{
+      l(girl?shirt:skin,[[-.283,.036,.043],[-.23,.039,.046],[-.11,.053,.055],[-.05,.058,.061],[.037,.055,.059]]);
+      const y=girl?-.265:-.102;
+      l(shirt,[[y,.055,.059],[y+.014,.065,.07],[y+.058,.068,.073],[y+.066,.064,.07],[0,.072,.074],[.045,.051,.056],[.064,0,0]]);
+      if(!girl&&s===-1){l(0x251e26,[[-.26,.043,.05],[-.227,.045,.051]]);o(0x55505a,-.043,-.244,0,.01,.032,.032)}
+      o(skin,0,-.316,0,.032,.074,.043);o(skin,-.017*s,-.308,.038,.017,.044,.021);
+    });
+    arm.rotation.z=s*.04;
+    wrist.rotation.z=-s*.12;
+    const thigh=joint(root,.095*s,.94,0,(l,o)=>{
+      l(pants,[[-.45,.074,.078],[-.41,.073,.081],[-.32,.078,.088],[-.14,.091,.105],[0,.094,.11],[.056,.072,.082],[.085,0,0]]);
+    });
+    const calf=joint(thigh,0,-.45,0,l=>{
+      const w=girl?.09:.071;
+      l(pants,[[-.438,0,0],[-.436,w,.089],[-.401,w+.003,.091],[-.383,w,.087],[-.345,w+.002,.088],[-.318,w-.005,.079],[-.15,.078,.087],[-.055,.071,.076],[0,.074,.078],[.045,.06,.067],[.076,0,0]]);
+    });
+    const foot=joint(calf,0,-.45,0,(l,o)=>{
+      l(0xffecdc,[[-.09,0,0,0,.052],[-.089,.074,.147,0,.052],[-.055,.075,.148,0,.052],[-.053,0,0,0,.052]]);
+      l(shoe,[[-.055,.074,.145,0,.052],[-.027,.071,.141,0,.05],[.001,.065,.116,0,.029],[.045,.059,.073],[.055,0,0]]);
+      for(let j=0;j<3;j++)o(0xffded9,0,.042-j*.016,.081+j*.021,.043,.005,.005,8);
+    });
+    legs.push({s,arm,wrist,thigh,calf,foot});
+  }
+  return {root,legs,body,scale,mat,tris};
+}
+
+
+async function loadCouple() {
+  if (QS.get('nowalkers') === '1') { couple.ready = false; loadedInfo.walkers = { instances: 0, trisK: 0, season: 'off' }; return; }
+  let tris=0;
+  for(let i=0;i<2;i++){
+    const rig=makeWalker(i===1);
+    tris+=rig.tris;
+    couple.group.add(rig.root);
+    const shadow=makeWalkerShadow();scene.add(shadow);
+    couple.chars.push({...rig,shadow,phase:i*.43,speed:0,minY:0,
+      side:i?.35:-.35,lead:i?.02:.07,trail:i?.30:0,trailSm:i,
+      rate:i?4.6:13,turnRate:i?4.2:9,look:i?.065:0});
+  }
+
   // start them right on their strolling path (not at the placeholder spot) and place everyone on their
   // home spots immediately, so there is no first-frame pop or cross-map chase
   if (!state.roam) {
@@ -4078,19 +4305,326 @@ async function loadCouple() {
   loadedInfo.walkers = { instances: 2, trisK: +(tris / 1000).toFixed(1), season: 'walk' };
 }
 
-// swap the active gait clip, keeping each walker's own phase so their limbs never mirror each other
-function setGait(c, mode, fade = 0.2) {
-  const prev = c.actions[c.mode];
-  const next = c.actions[mode] || c.actions.walk;
-  if (next === prev) { c.mode = mode; return; }
-  c.mode = mode;
-  if (prev && prev.isRunning()) prev.fadeOut(fade);
-  next.reset();
-  next.time = c.phase * next.getClip().duration;
-  next.setEffectiveWeight(1).fadeIn(fade).play();
+// Interpolate the same two triangles Three.js uses in each PlaneGeometry
+// cell. The analytical hill function can differ from the drawn surface.
+function walkingSurface(x,z) {
+  if (!groundMesh) return terrainHeight(x,z);
+  const g=groundMesh.geometry, p=g.attributes.position;
+  const {width,height,widthSegments:n,heightSegments:m}=g.parameters;
+  const u=(x/width+.5)*n, v=(z/height+.5)*m;
+  if(u<0 || v<0 || u>=n || v>=m) return terrainHeight(x,z);
+  const i=Math.floor(u), j=Math.floor(v), a=j*(n+1)+i;
+  const dx=u-i, dz=v-j, east=p.getY(a+1), south=p.getY(a+n+1);
+  return dx+dz<=1
+    ? p.getY(a)*(1-dx-dz)+east*dx+south*dz
+    : p.getY(a+n+2)*(dx+dz-1)+east*(1-dz)+south*(1-dx);
 }
 
+// One cycle per leg, starting at touchdown. Swing keys are
+// [fraction of swing, ankle forward (m), sole clearance (m), shoe pitch (rad)].
+// Walking rolls heel to toe. In a sprint the heel folds up behind the thigh
+// before the knee comes through and the foot sweeps down under the hip.
+const walkSwing = [
+  [0, -.405, 0, .65], [.12,-.435,.036,.77], [.30,-.31,.058,.59],
+  [.50,-.055,.049,.20], [.68,.191,.039,-.06], [.85,.348,.021,-.22],
+  [.93,.366,.011,-.25], [1,.338,0,-.22]
+];
+const sprintSwing = [
+  [0,-.513,0,.76], [.09,-.596,.101,1.01], [.21,-.527,.268,1.10],
+  [.35,-.29,.373,.84], [.50,-.043,.348,.43], [.65,.214,.257,.044],
+  [.78,.377,.127,-.18], [.88,.393,.054,-.134], [1,.17,0,0]
+];
+
+// Cubic Hermite interpolation with time-aware tangents. Match ground
+// velocity at the beginning and end of the airborne portion of the stride.
+function sampleSwing(keys,u,channel,velocity) {
+  let i=0;
+  while(i<keys.length-2 && u>keys[i+1][0]) i++;
+  const a=keys[i], b=keys[i+1], before=keys[i-1], after=keys[i+2];
+  const span=b[0]-a[0], t=(u-a[0])/span;
+  const m=before ? (b[channel]-before[channel])/(b[0]-before[0]) : velocity;
+  const n=after ? (after[channel]-a[channel])/(after[0]-a[0]) : velocity;
+  return a[channel]+(b[channel]-a[channel])*t*t*(3-2*t)
+    +span*t*(1-t)*((1-t)*m-t*n);
+}
+
+function animateWalker(c,dt,reclining=false) {
+  const {root,body,legs,scale}=c;
+  const distance=Math.hypot(c.px-c.lastX,c.pz-c.lastZ);
+  c.lastX=c.px;c.lastZ=c.pz;
+  const step=reclining || !Number.isFinite(distance) || distance>1 ? 0 : distance/scale;
+  const speed=Math.min(8,step/Math.max(.001,dt));
+  const moving=ss(.035,.46,speed);
+  // Hold the last stride shape during the settle instead of cycling back
+  // through every slower gait with a foot still in the air.
+  if (moving) c.speed+=(speed-c.speed)*(1-Math.exp(-dt*14));
+  else if (!c.gaitWeight || c.gaitWeight<.01) c.speed=0;
+  c.gaitWeight=reclining?0:THREE.MathUtils.damp(c.gaitWeight||0,moving,moving?20:15,dt);
+  const weight=c.gaitWeight;
+  const run=ss(1.95,4.9,c.speed);
+  const stride=1.46+.8*ss(1.8,3.8,c.speed)+1.25*ss(3.8,7.2,c.speed);
+  const contact=.86-.06*run, stance=contact/stride;
+  c.phase=(c.phase+Math.min(step/stride,.22))%1;
+  const cycle=2*Math.PI*c.phase;
+  const yaw=root.rotation.y, sn=Math.sin(yaw), cs=Math.cos(yaw);
+  const ground=walkingSurface(c.px,c.pz);
+  if(!reclining) {
+    root.position.y=ground;
+    c.shadow.position.y=ground+.035;
+    c.shadow.rotation.order='YXZ';
+    c.shadow.rotation.x=Math.atan2(walkingSurface(c.px+.3*sn,c.pz+.3*cs)-walkingSurface(c.px-.3*sn,c.pz-.3*cs),.6);
+    c.shadow.rotation.z=Math.atan2(walkingSurface(c.px-.3*cs,c.pz+.3*sn)-walkingSurface(c.px+.3*cs,c.pz-.3*sn),.6);
+  } else c.shadow.rotation.x=c.shadow.rotation.z=0;
+
+  const mix=THREE.MathUtils.lerp;
+  const walkHip=.935-.025*Math.cos(2*cycle-.53);
+  const runHip=.90-.04*Math.cos(2*cycle-2*Math.PI*stance);
+  let hip=mix(.985,mix(walkHip,runHip,run),weight);
+  const drive=Math.cos(cycle+.1+1.38*run);
+  for(const leg of legs){
+    const t=(c.phase+(leg.s>0?.5:0))%1;
+    let z, pitch, lift=0;
+    if (t<=stance) {
+      const support=t/stance;
+      pitch=mix(-.22*(1-ss(0,.19,support))+.65*ss(.68,1,support),
+                .76*ss(.5,1,support),run);
+      // Rotate about the planted heel or toe instead of sinking the sole.
+      const pivot=pitch<0?-.095:.199;
+      z=mix(.36,.17,run)-t*stride+pivot*(1-Math.cos(pitch))+.09*Math.sin(pitch);
+    } else {
+      const u=(t-stance)/(1-stance), velocity=contact-stride;
+      z=mix(sampleSwing(walkSwing,u,1,velocity),sampleSwing(sprintSwing,u,1,velocity),run);
+      lift=mix(sampleSwing(walkSwing,u,2,0),sampleSwing(sprintSwing,u,2,0),run);
+      pitch=mix(sampleSwing(walkSwing,u,3,0),sampleSwing(sprintSwing,u,3,0),run);
+    }
+    z*=weight;
+    pitch*=weight;
+    const x=leg.s*.095;
+    const px=c.px+scale*(cs*x+sn*z), pz=c.pz+scale*(cs*z-sn*x);
+    const y=reclining?0:(walkingSurface(px,pz)-ground)/scale;
+    const slope=walkingSurface(px+.16*sn,pz+.16*cs)-walkingSurface(px-.08*sn,pz-.08*cs);
+    leg.pitch=reclining?0:pitch-Math.atan2(slope,.24);
+    leg.z=z;
+    leg.ankle=y+lift*weight+.09*Math.cos(pitch)+(pitch<0?-.095:.199)*Math.sin(pitch);
+    hip=Math.min(hip,leg.ankle+Math.sqrt(Math.max(0,.899**2-z*z)));
+
+    // Opposite arm leads the raised knee. Open the elbow on the backswing.
+    const back=-leg.s*drive;
+    // Reset all axes touched by the embrace before blending from the walking pose.
+    leg.arm.rotation.y=0;
+    leg.wrist.rotation.y=0;
+    leg.wrist.rotation.z=-leg.s*.12;
+    leg.arm.rotation.x=weight*(.10+back*(.34+.60*run));
+    leg.wrist.rotation.x=-.13+weight*(-.18-1.05*run+back*(.12+.31*run));
+    leg.arm.rotation.z=leg.s*(.04+.05*run*weight);
+  }
+  const sway=weight*Math.sin(cycle);
+  body.rotation.set(weight*(.025+.135*run),-.10*weight*drive,-.024*sway);
+  // Keep the shirt anchored to the hips through lean, twist and weight transfer.
+  body.position.set(0,-.94,0).applyQuaternion(body.quaternion);
+  body.position.x+=.014*sway;
+  body.position.y+=hip+.003*(1-weight)*Math.sin(elapsed*2+c.side);
+  for(const leg of legs){
+    const dy=hip-leg.ankle;
+    const bend=Math.acos(clamp(Math.hypot(dy,leg.z)/.9,0,1));
+    leg.thigh.position.y=hip;
+    leg.thigh.rotation.x=-Math.atan2(leg.z,dy)-bend;
+    leg.calf.rotation.x=2*bend;
+    leg.foot.rotation.x=leg.pitch-leg.thigh.rotation.x-2*bend;
+  }
+  c.mat.emissiveIntensity=.23+.45*skyU.uNight.value;
+}
+
+// A hug is a temporary pose over the two players' normal world positions.
+// Keep movement, ownership and the network coordinates independent of the pose.
+const hug = (() => {
+  const button = $('hugBtn'), label = $('hugLabel');
+  const range = 1.7, duration = 5.1;
+  const pos = new THREE.Vector3(), rotation = new THREE.Quaternion();
+  const view = new THREE.Vector3(), target = new THREE.Vector3();
+  const down = new THREE.Vector3(0,-1,0), direction = new THREE.Vector3();
+  const upper = new THREE.Quaternion(), lower = new THREE.Quaternion();
+  let active = null, lastId = '', cameraOffset = false;
+
+  function participant(role) {
+    return mp.role === role ? mp.cid : mp.seatIds[role];
+  }
+  function available(limit) {
+    if (!ready || !couple.ready || lounge.on || lounge.cam > .01 || seaScreen.on) return false;
+    if (mp.active) {
+      if (!mp.connected) return false;
+      for (const role of ['boy','girl']) {
+        if (mp.role === role) {
+          if (lounge.mpLying(mp.charIndex())) return false;
+        } else {
+          const r = mp.remote[role];
+          if (!mp.seatIds[role] || !r.hasPose || r.mode === 'lounge' || Date.now()-r.lastRx > 2200) return false;
+        }
+      }
+    } else if (mp.role !== 'offline') return false;
+    const [a,b] = couple.chars;
+    return Math.hypot(b.px-a.px,b.pz-a.pz) <= limit;
+  }
+  function start(message) {
+    const [a,b] = couple.chars;
+    const dx=b.px-a.px, dz=b.pz-a.pz;
+    const yaw=message ? message.angle : Math.hypot(dx,dz) < .05 ? a.yaw+Math.PI : Math.atan2(dx,dz);
+    const x=(a.px+b.px)/2, z=(a.pz+b.pz)/2;
+    const sn=Math.sin(yaw), cs=Math.cos(yaw);
+    const id=message ? message.hugId : mp.cid+'-'+Date.now();
+    lastId=id;
+    document.body.classList.add('hugging');
+    active={id, boy:participant('boy'), girl:participant('girl'), online:mp.active,
+      x,z,sn,cs,yaw,started:performance.now(),release:null,
+      side: (camera.position.x-x)*cs-(camera.position.z-z)*sn >= 0 ? 1 : -1};
+    if (!message) {
+      keys.clear(); roam.moving=roam.held=roam.pace=0; roam.sprint=false;
+      if (mp.active) mp.sendHug(active,false);
+    }
+  }
+  function release(notify) {
+    if (!active || active.release !== null) return;
+    active.release=performance.now();
+    if (notify && active.online && mp.isPlayer()) mp.sendHug(active,true);
+  }
+  function toggle() {
+    if (mp.active && !mp.isPlayer()) return;
+    if (active) release(true);
+    else if (available(range)) start(null);
+  }
+  button.addEventListener('click',toggle);
+  function receive(m) {
+    if (!mp.active || m.boy !== participant('boy') || m.girl !== participant('girl')) return;
+    if (m.end) {
+      if (active && active.id===m.hugId) release(false);
+      return;
+    }
+    if (!Number.isFinite(m.angle) || typeof m.hugId!=='string' || m.hugId===lastId || !available(range+.35)) return;
+    // If both players press H at once, agree on one event on every client.
+    if (active && (performance.now()-active.started>450 || m.hugId>=active.id)) return;
+    start(m);
+  }
+  function update() {
+    if (cameraOffset) {
+      camera.position.copy(pos); camera.quaternion.copy(rotation);
+      cameraOffset=false;
+    }
+    const h=active, now=performance.now();
+    if (h) {
+      if (!available(range+.4) || h.online!==mp.active ||
+          (h.online && (h.boy!==participant('boy') || h.girl!==participant('girl')))) release(false);
+      if (state.roam && (keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD') ||
+          keys.has('ArrowUp') || keys.has('ArrowDown') || keys.has('ArrowLeft') || keys.has('ArrowRight'))) release(true);
+      h.t=(now-h.started)/1000;
+      const left=duration-h.t;
+      const fade=h.release===null ? 1 : 1-ss(0,.52,(now-h.release)/1000);
+      h.turn=ss(0,.52,h.t)*ss(0,.56,left);
+      h.approach=ss(.25,1.12,h.t)*ss(.12,1.08,left);
+      h.reach=ss(.37,1.1,h.t)*ss(.43,1.18,left);
+      h.wrap=ss(.86,1.46,h.t)*ss(.85,1.42,left);
+      h.camera=ss(0,1.18,h.t)*ss(0,1.12,left);
+      h.turn*=fade; h.approach*=fade; h.reach*=fade; h.wrap*=fade; h.camera*=fade;
+      if (left<=0 || !fade) {
+        active=null;
+        document.body.classList.remove('hugging');
+      }
+    }
+    const show=(!mp.active || mp.isPlayer()) && (active ? active.release===null : available(range));
+    if (button.hidden===show) button.hidden=!show;
+    const text=active?'Let go':'Hug';
+    if (label.textContent!==text) label.textContent=text;
+  }
+
+  function pose(c) {
+    const h=active;
+    if (!h || !h.turn) return;
+    const boy=c===couple.chars[0], side=boy?1:-1;
+    const {root,body,legs,scale}=c;
+    const yaw=h.yaw+(boy?0:Math.PI);
+    const delta=yaw-root.rotation.y;
+    root.rotation.y+=h.turn*Math.atan2(Math.sin(delta),Math.cos(delta));
+    const gap=.204+.054*(1-h.wrap);
+    const x=h.x+side*(.043*h.cs-gap*h.sn), z=h.z-side*(.043*h.sn+gap*h.cs);
+    const px=THREE.MathUtils.lerp(c.px,x,h.approach), pz=THREE.MathUtils.lerp(c.pz,z,h.approach);
+    const ground=walkingSurface(px,pz);
+    root.position.set(px,ground,pz);
+    c.shadow.position.set(px,ground+.035,pz);
+    c.shadow.rotation.y=root.rotation.y;
+    const breathe=Math.sin(h.t*3.2)*.006;
+    const lean=h.wrap*((boy?.127:.108)+breathe);
+    const hip=legs[0].thigh.position.y;
+    body.rotation.x+=lean;
+    body.rotation.z-=h.wrap*(.082+side*breathe);
+    direction.set(0,-.94,0).applyQuaternion(body.quaternion);
+    direction.y+=hip+.003*Math.sin(h.t*3.2);
+    body.position.lerp(direction,h.turn);
+    // A short pair of steps brings the feet under the embrace. Solve the
+    // planted leg on each side separately so shoes stay on sloping ground.
+    for (const leg of legs) {
+      const s=leg.s;
+      const advance=h.approach;
+      const stride=clamp(side*((x-c.px)*h.sn+(z-c.pz)*h.cs)/scale,-.36,.70);
+      const step=ss(s>0?0:.5,s>0?.5:1,advance);
+      const offset=stride*(step-advance)+s*.058*step;
+      const lift=.068*Math.sin(Math.PI*clamp(advance*2-(s>0?0:1),0,1))**2;
+      const fx=px+side*scale*(s*.095*h.cs+offset*h.sn);
+      const fz=pz+side*scale*(offset*h.cs-s*.095*h.sn);
+      const dy=hip-.09-lift-(walkingSurface(fx,fz)-ground)/scale;
+      const knee=Math.acos(clamp(Math.hypot(dy,offset)/.90,0,1));
+      const blend=h.turn;
+      leg.thigh.rotation.x=THREE.MathUtils.lerp(leg.thigh.rotation.x,-Math.atan2(offset,dy)-knee,blend);
+      leg.calf.rotation.x=THREE.MathUtils.lerp(leg.calf.rotation.x,2*knee,blend);
+      leg.foot.rotation.x=THREE.MathUtils.lerp(leg.foot.rotation.x,Math.atan2(offset,dy)-knee,blend);
+
+      // Stagger the two sets of elbows vertically. First reach around
+      // the shoulders, then fold each forearm across the partner's back.
+      const curl=h.wrap;
+      direction.set(s*(.59-.37*curl)-.17, boy?-.09:-.55,1).normalize();
+      upper.setFromUnitVectors(down,direction);
+      direction.set(-s*(.15+.8*curl),boy?-.36:.08,1-.36*curl).normalize();
+      lower.setFromUnitVectors(down,direction);
+      leg.arm.quaternion.slerp(upper,h.reach);
+      lower.premultiply(upper.invert());
+      leg.wrist.quaternion.slerp(lower,h.reach);
+    }
+  }
+  function frame() {
+    const h=active;
+    if (!h || !h.camera || (mp.active && !mp.isPlayer())) return;
+    pos.copy(camera.position); rotation.copy(camera.quaternion); cameraOffset=true;
+    const distance=Math.max(2.65,1.65/camera.aspect);
+    // A slight three-quarter angle keeps the arm around the back visible.
+    const x=h.x+distance*(h.side*.966*h.cs+.259*h.sn);
+    const z=h.z+distance*(-h.side*.966*h.sn+.259*h.cs);
+    const y=walkingSurface(h.x,h.z);
+    view.set(x,Math.max(y+1.56,walkingSurface(x,z)+.42),z);
+    target.set(h.x,y+1.08,h.z);
+    camera.position.copy(view); camera.lookAt(target);
+    camera.quaternion.slerp(rotation,1-h.camera);
+    camera.position.lerp(pos,1-h.camera);
+  }
+  return {update,pose,frame,toggle,receive,get active(){return !!active;}};
+})();
+
+
 function updateCouple(dt, elapsed) {
+  if (!couple.ready) return;
+  if (hug.active && !mp.active && !lounge.on && !roam.moving) {
+    for (const c of couple.chars) {
+      c.root.position.set(c.px,c.py,c.pz);
+      c.root.rotation.set(0,c.yaw+Math.PI,0,'YXZ');
+      c.shadow.position.set(c.px,c.py+.035,c.pz);
+      c.shadow.rotation.y=c.yaw;
+      animateWalker(c,dt);
+    }
+  } else moveCouple(dt,elapsed);
+  if (hug.active && !lounge.on && lounge.cam<.01) {
+    for (const c of couple.chars) hug.pose(c);
+    hug.frame();
+  }
+}
+
+function moveCouple(dt, elapsed) {
   if (!couple.ready) return;
   if (mp.active) { mp.updateCouple(dt, elapsed); return; }
   if (lounge.on) { lounge.updateCouple(dt, elapsed); return; }
@@ -4119,12 +4653,8 @@ function updateCouple(dt, elapsed) {
   const wantWalk = moving > 0.05;
   const fx = -Math.sin(couple.yaw), fz = -Math.cos(couple.yaw);   // forward
   const rx = Math.cos(couple.yaw), rz = -Math.sin(couple.yaw);    // right
-  const wantMode = !wantWalk ? 'idle' : (state.roam ? 'run' : 'walk');
-  // brisk jogging strides in Roam, calm strolling when the couple walks on their own
-  const speeds = state.roam ? { run: roam.sprint ? 2.25 : 1.45 } : { walk: 0.92 };
-
   for (const c of couple.chars) {
-    // --- position with follow-through: the partner on the right (FlowerSeller) trails a step behind while
+    // --- position with follow-through: the partner on the right (partner) trails a step behind while
     //     walking, catches up beside him when they stop, and eases toward her spot more slowly than he does
     c.trailSm += ((wantWalk ? 1 : 0) - c.trailSm) * (1 - Math.exp(-dt * (wantWalk ? 4.6 : 2.4)));
     const back = c.lead - c.trail * c.trailSm;
@@ -4145,23 +4675,7 @@ function updateCouple(dt, elapsed) {
     c.shadow.position.set(c.px, gy + 0.035, c.pz);
     c.shadow.rotation.y = c.yaw;
 
-    // --- gait: delayed starts/stops for the follower, own phase offset, smooth clip crossfades
-    if (wantMode !== c.wantMode) {
-      c.wantMode = wantMode;
-      c.gaitDelay = (wantMode === 'idle' || c.mode === 'idle') ? (wantMode === 'idle' ? c.stopDelay : c.startDelay) : 0;
-    }
-    if (c.wantMode !== c.mode) {
-      c.gaitDelay -= dt;
-      if (c.gaitDelay <= 0) setGait(c, c.wantMode, 0.2);
-    }
-    if (c.mat) { const nf = Math.min(1, Math.max(0, skyU.uNight.value || 0)); c.mat.emissiveIntensity = 0.30 * (1 - nf) + 0.06 * nf; }   // soft fill so faces read in full moonlight
-    const act = c.actions[c.mode];
-    if (act) act.setEffectiveTimeScale(speeds[c.mode] || 1);
-    for (const key of ['idle', 'walk', 'run']) {
-      const a = c.actions[key];
-      if (a && a !== act && a.isRunning() && a.getEffectiveWeight() < 0.003) a.stop();
-    }
-    c.mixer.update(dt);
+    animateWalker(c,dt);
   }
 }
 
@@ -4237,7 +4751,7 @@ const mp = (() => {
       const other = S.role === 'boy' ? 'girl' : 'boy';
       if (!S.connected) sub = 'reconnecting to the garden…';
       else if (lying) sub = 'Lounging · drag to look around · R to get up';
-      else sub = otherSeated(other) ? 'WASD walk · Shift run · click to look around' : 'WASD walk · waiting for the ' + other + ' to join…';
+      else sub = otherSeated(other) ? 'Hold WASD to sprint · click to look around' : 'Hold WASD to sprint · waiting for the ' + other + ' to join…';
     } else if (S.role === 'spec') {
       title = 'Spectating';
       sub = 'Both seats are taken — enjoy the view';
@@ -4283,6 +4797,11 @@ const mp = (() => {
     const x = Number(m.x), z = Number(m.z), yaw = Number(m.yaw);
     if (!isFinite(x) || !isFinite(z) || !isFinite(yaw)) return;
     const R = S.remote[role];
+    const time = performance.now();
+    if (!R.hasPose || time - R.received > 500) R.samples = [];
+    R.received = time;
+    R.samples.push({x,z,yaw,time});
+    if (R.samples.length > 10) R.samples.shift();
     R.x = x; R.z = z; R.yaw = yaw;
     R.mode = (m.mode === 'run' || m.mode === 'walk' || m.mode === 'lounge') ? m.mode : 'idle';
     R.hasPose = true; R.active = true; R.lastRx = Date.now();
@@ -4310,6 +4829,13 @@ const mp = (() => {
       }), { qos: 0 });
     } catch (e) {}
   }
+  // Use the existing state topic. Gesture messages contain seat IDs and
+  // an orientation only. They never set the partner's network position.
+  S.sendHug = (h,end) => {
+    if (!S.connected || !S.isPlayer()) return;
+    S.client.publish(T_ST,JSON.stringify({t:'hug',id:S.cid,role:S.role,
+      boy:h.boy,girl:h.girl,hugId:h.id,angle:h.yaw,end}),{qos:1,retain:false});
+  };
   function handleMessage(topic, payload) {
     let m; try { m = JSON.parse(payload.toString()); } catch (e) { return; }
     if (!m || m.id === S.cid) return;
@@ -4330,7 +4856,9 @@ const mp = (() => {
     } else if (topic === T_ST) {
       if (m.role !== 'boy' && m.role !== 'girl') return;
       prunePeers(now); recomputeSeats();
-      if (S.seatIds[m.role] === m.id) applyPose(m.role, m);
+      if (S.seatIds[m.role] !== m.id) return;
+      if (m.t === 'hug') hug.receive(m);
+      else applyPose(m.role,m);
     }
   }
 
@@ -4504,23 +5032,6 @@ const mp = (() => {
   }, 450);
 
   /* ---------- per-frame simulation of local + remote characters ---------- */
-  function stepGait(c, moving, mode, dt, timeScale, nf) {
-    const want = moving ? mode : 'idle';
-    if (want !== c.wantMode) {
-      c.wantMode = want;
-      c.gaitDelay = (want === 'idle' || c.mode === 'idle') ? (want === 'idle' ? c.stopDelay : c.startDelay) : 0;
-    }
-    if (c.wantMode !== c.mode) { c.gaitDelay -= dt; if (c.gaitDelay <= 0) setGait(c, c.wantMode, 0.2); }
-    const act = c.actions[c.mode];
-    if (act) act.setEffectiveTimeScale(c.mode === 'idle' ? 0.32 : timeScale);
-    if (c.mat) c.mat.emissiveIntensity = 0.30 * (1 - nf) + 0.06 * nf;
-    for (const key of ['idle', 'walk', 'run']) {
-      const a = c.actions[key];
-      if (a && a !== act && a.isRunning() && a.getEffectiveWeight() < 0.003) a.stop();
-    }
-    c.mixer.update(dt);
-  }
-
   S.updateCouple = (dt, elapsed) => {
     if (couple.chars.length < 2) return;
     const now = Date.now();
@@ -4551,8 +5062,7 @@ const mp = (() => {
           c.root.position.set(c.px, c.py - c.minY, c.pz);
           c.root.rotation.set(0, c.yaw + Math.PI, 0);
           c.shadow.position.set(c.px, c.py + 0.035, c.pz); c.shadow.rotation.y = c.yaw;
-          const mode = S.local.mode;
-          stepGait(c, mode !== 'idle', mode, dt, mode === 'run' ? (roam.sprint ? 2.25 : 1.45) : mode === 'walk' ? 1.7 : 0.32, nf);
+          animateWalker(c,dt);
         }
       } else {
         // ---------- somebody else's character: eased toward the pose they publish ----------
@@ -4563,10 +5073,17 @@ const mp = (() => {
         } else {
           const sp = S.spawn[i];
           const hasPose = seated && R.hasPose;
-          const tx = hasPose ? R.x : sp.x, tz = hasPose ? R.z : sp.z, tyaw = hasPose ? R.yaw : sp.yaw;
-          const moving = !!hasPose && (R.mode === 'walk' || R.mode === 'run');
-          const mode = moving ? R.mode : 'idle';
-          const kp = 1 - Math.exp(-dt * (hasPose ? 13 : 3.5));
+          let tx = hasPose ? R.x : sp.x, tz = hasPose ? R.z : sp.z, tyaw = hasPose ? R.yaw : sp.yaw;
+          if (hasPose) {
+            const q = R.samples, time = performance.now() - 100;
+            while (q.length > 1 && q[1].time <= time) q.shift();
+            if (q.length > 1) {
+              const [a,b] = q, t = clamp((time-a.time)/Math.max(1,b.time-a.time),0,1);
+              tx = a.x + t*(b.x-a.x); tz = a.z + t*(b.z-a.z);
+              tyaw = a.yaw + t*Math.atan2(Math.sin(b.yaw-a.yaw),Math.cos(b.yaw-a.yaw));
+            }
+          }
+          const kp = 1 - Math.exp(-dt * (hasPose ? 28 : 3.5));
           c.px += (tx - c.px) * kp; c.pz += (tz - c.pz) * kp;
           let dy = tyaw - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); c.yaw += dy * (1 - Math.exp(-dt * 11));
           const gy = terrainHeight(c.px, c.pz); c.py += (gy - c.py) * (1 - Math.exp(-dt * 12));
@@ -4575,7 +5092,7 @@ const mp = (() => {
           c.root.position.set(c.px, c.py - c.minY, c.pz);
           c.root.rotation.y = c.yaw + Math.PI; c.root.rotation.z = 0;
           c.shadow.position.set(c.px, gy + 0.035, c.pz); c.shadow.rotation.y = c.yaw;
-          stepGait(c, moving, mode, dt, mode === 'run' ? 1.45 : mode === 'walk' ? 1.7 : 0.32, nf);
+          animateWalker(c,dt);
         }
       }
     }
@@ -4726,8 +5243,8 @@ const lounge = (() => {
   }
 
   const spots = [
-    { s: 41.0, t: -1.75 },   // FarmHand (left)
-    { s: 41.0, t: 1.35 },    // FlowerSeller (right)
+    { s: 41.0, t: -1.75 },   // boy (left)
+    { s: 41.0, t: 1.35 },    // partner (right)
   ];
   const loungers = spots.map((q) => makeLounger(q.s, q.t));
   S.loungers = loungers;
@@ -4909,17 +5426,7 @@ const lounge = (() => {
     c.px = L.foot.x; c.pz = L.foot.z; c.py = L.gy; c.yaw = S.yawChar;
     c.shadow.position.set(L.center.x, L.gy + 0.035, L.center.z);
     c.shadow.rotation.y = S.yawChar;
-    // calm, slow breathing idle pose
-    c.wantMode = 'idle'; c.gaitDelay = 0;
-    if (c.mode !== 'idle') setGait(c, 'idle', 0.28);
-    const act = c.actions.idle;
-    if (act) act.setEffectiveTimeScale(0.28);
-    if (c.mat) c.mat.emissiveIntensity = 0.30 * (1 - night) + 0.06 * night;
-    for (const key of ['walk', 'run']) {
-      const a = c.actions[key];
-      if (a && a !== act && a.isRunning() && a.getEffectiveWeight() < 0.003) a.stop();
-    }
-    c.mixer.update(dt);
+    animateWalker(c,dt,true);
   };
 
   function snapToLounger(i) {
@@ -5056,23 +5563,31 @@ function orbitDesired(t, outPos, outTarget) {
   outTarget.set(tx, ty, tz);
 }
 
-function updateCamera(dt) {
+function updateCamera(dt, holdDt=dt) {
+  hug.update();
   if (state.roam) {
     const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
     const r = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-    const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
-    const sp = sprint ? 6.8 : 3.6;                      // a couple walking (Shift = brisk stride)
+    const fastStart = keys.has('ShiftLeft') || keys.has('ShiftRight');
     const sy = Math.sin(roam.yaw), cy = Math.cos(roam.yaw);
     let vx = -sy * f + cy * r, vz = -cy * f - sy * r;
     const len = Math.hypot(vx, vz);
-    let bob = 0;
-    roam.moving = len > 0.001 ? 1 : 0; roam.sprint = sprint;
-    if (len > 0.001) {
+    roam.moving = len > .001 ? 1 : 0;
+    roam.sprint = false;
+    if (roam.moving) {
       vx /= len; vz /= len;
-      roam.pos.x += vx * sp * dt;
-      roam.pos.z += vz * sp * dt;
-      roam.bobT += dt * (sprint ? 9.5 : 6.3);
-      bob = Math.sin(roam.bobT) * (sprint ? 0.035 : 0.02);
+      // Preserve the hold through turns and diagonal movement.
+      roam.held += holdDt;
+      // Shift skips the walk. A sustained direction reaches the same sprint
+      // automatically, including when input changes between WASD and arrows.
+      const target = fastStart ? 6.8 : 1.8 + 5 * ss(.35,1.65,roam.held);
+      if (!roam.pace) roam.pace = 1.8;
+      roam.pace += clamp(target-roam.pace,-11*holdDt,10*holdDt);
+      roam.sprint = roam.pace >= 3.6;
+      roam.pos.x += vx * roam.pace * dt;
+      roam.pos.z += vz * roam.pace * dt;
+    } else {
+      roam.held = roam.pace = 0;
     }
     roam.moveX = len > 0.001 ? vx : 0; roam.moveZ = len > 0.001 ? vz : 0;
     // precise collision with the mountain wall on every side: the limit follows the wall's real foot radius
@@ -5089,7 +5604,7 @@ function updateCamera(dt) {
     const fx = -sy, fz = -cy;
     const dist = 5.7, ph = roam.pitch, cp = Math.cos(ph), spv = Math.sin(ph);
     const lx = fx * cp, lz = fz * cp, ly = -spv;          // unit view direction of the camera
-    const pivotX = roam.pos.x + fx * 1.25, pivotZ = roam.pos.z + fz * 1.25, pivotY = gy + 1.5 + bob * 0.4;
+    const pivotX = roam.pos.x + fx * 1.25, pivotZ = roam.pos.z + fz * 1.25, pivotY = gy + 1.5;
     const cx = pivotX - lx * dist, cz = pivotZ - lz * dist;
     const cg = terrainHeight(cx, cz);
     const cyy = Math.max(pivotY - ly * dist, cg + 0.55);  // never sink into the meadow, just tilt the view up instead
@@ -5382,8 +5897,8 @@ function updateEnvironment(elapsed) {
   }
   if (lastHud.time !== clock) { ui.clockTime.textContent = clock; ui.timeVal.textContent = clock; lastHud.time = clock; }
   if (lastHud.phase !== phase) { ui.clockPhase.textContent = phase; lastHud.phase = phase; }
-  if (!state.scrubSeason) { ui.seasonRange.value = String(Math.round((p / 4) * 1000) % 1000 + (p >= 3.9995 ? 1000 : 0)); setRangeFill(ui.seasonRange, (p / 4) * 100); }
-  if (!state.scrubTime) { ui.time.value = state.timeOfDay.toFixed(2); setRangeFill(ui.time, (state.timeOfDay / 24) * 100); }
+  if (!state.scrubSeason && lastHud.year !== Math.round(p*250)) { lastHud.year=Math.round(p*250); ui.seasonRange.value = String(Math.round((p / 4) * 1000) % 1000 + (p >= 3.9995 ? 1000 : 0)); setRangeFill(ui.seasonRange, (p / 4) * 100); }
+  if (!state.scrubTime && lastHud.hour !== state.timeOfDay.toFixed(2)) { lastHud.hour=state.timeOfDay.toFixed(2); ui.time.value = state.timeOfDay.toFixed(2); setRangeFill(ui.time, (state.timeOfDay / 24) * 100); }
   const accHex = '#' + _hex.copy(_glow).convertLinearToSRGB().getHexString();
   if (accHex !== lastAccent) { document.documentElement.style.setProperty('--accent', accHex); lastAccent = accHex; }
 
@@ -5397,16 +5912,15 @@ function updateEnvironment(elapsed) {
 const LOCK_RS = QS.has('rs');
 let renderScale = LOCK_RS ? clamp(QNUM('rs', 1), 0.5, 1.25) : (WEAK_GPU ? 0.78 : 1);
 function onResize() {
-  const w = window.innerWidth, h = window.innerHeight;
+  const w = Math.max(1,window.innerWidth), h = Math.max(1,window.innerHeight);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  const pr = DPR * renderScale;
-  renderer.setPixelRatio(pr);
-  composer.setPixelRatio(pr);
-  renderer.setSize(w, h, false);
-  composer.setSize(w, h);
-  // bloom runs on a reduced-resolution buffer — it's a blur anyway, so the glow looks the same
-  bloom.setSize(Math.max(2, Math.round(w * 0.45)), Math.max(2, Math.round(h * 0.45)));
+  const cap = LOCK_RS ? 1 : Math.min(1,Math.sqrt((WEAK_GPU ? 1600000 : 2600000)/Math.max(1,w*h)));
+  const pr = DPR * renderScale * cap;
+  const rw = Math.max(1,Math.round(w*pr)), rh = Math.max(1,Math.round(h*pr));
+  renderer.setSize(rw,rh,false);
+  composer.setSize(rw,rh);
+  bloom.setSize(Math.max(2,Math.round(rw*.45)),Math.max(2,Math.round(rh*.45)));
   pixelScale = (h * pr) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   pPix.value = pixelScale;
 }
@@ -5431,9 +5945,7 @@ function enableLiteMode() {
   if (liteMode) return;
   liteMode = true;
   const thin = /^floralia-(greenTreeFar|oakTreeFar|cherryTreeFar|mimosaTree|lilacBush|mapleTree|goldOak|spruce|snowOak|willowTree|wisteriaTree|chamomileFar|poppyFar|meadowGrassWide|meadowGrassFar|lupine|roseBush|sunflower|foxglove|hydrangea|dahlia|camellia|snowdrop|morningGlory|tulip|lily|greenTree|oakTree|cherryTree)/;
-  for (const m of scene.children) {
-    if (m.isInstancedMesh && thin.test(m.name || '')) m.count = Math.max(1, Math.ceil(m.count * 0.55));
-  }
+  thinPlants(thin,.55);
 }
 const envInfo = { w: [1, 0, 0, 0], nightF: 0, twilight: 0, si: 0 };
 
@@ -5450,15 +5962,16 @@ function frame(now) {
   puffPts.visible = puffAge >= 0 && puffAge < 1.6;
 
   // adaptive resolution (hysteresis): drop internal scale when slow, restore when there's headroom
-  if (!LOCK_RS && rawDt < 1.5) { resT += rawDt; resN++; }   // slow frames count too, so rescue mode still helps at very low fps
+  if (ready && !LOCK_RS && rawDt < .5) { resT += rawDt; resN++; }   // slow frames count too, so rescue mode still helps at very low fps
   if (!LOCK_RS && resT > 1.2 && document.visibilityState === 'visible' && now - resCool > 700) {
     const f = resN / resT; resT = 0; resN = 0;
     let changed = false;
     const reading = seaScreen.on;
     // while the Sea Story screen is open, keep a sharper internal resolution so its text stays crisp
     const rsFloor = reading ? (WEAK_GPU ? 0.8 : 0.8) : (WEAK_GPU ? 0.6 : 0.66);
-    if (f < 30 && renderScale > rsFloor) { renderScale = Math.max(rsFloor, +(renderScale - (f < 18 ? 0.14 : 0.08)).toFixed(2)); changed = true; }
-    else if (f > 52 && renderScale < 1 && (!liteMode || reading)) { renderScale = Math.min(reading && WEAK_GPU ? 0.92 : 1, +(renderScale + 0.05).toFixed(2)); changed = true; }
+    if (reading && renderScale < rsFloor) { renderScale = rsFloor; changed = true; }
+    else if (f < 39 && renderScale > rsFloor) { renderScale = Math.max(rsFloor, +(renderScale - (f < 18 ? 0.14 : 0.08)).toFixed(2)); changed = true; }
+    else if (f > 57 && renderScale < (reading && WEAK_GPU ? .92 : 1) && (!liteMode || reading)) { renderScale = Math.min(reading && WEAK_GPU ? 0.92 : 1, +(renderScale + 0.05).toFixed(2)); changed = true; }
     // sustained low frame rate → one-shot rescue mode (thins far trees/hillside flowers, skips bloom)
     if (f < 22) slowBeat++; else if (f > 40) slowBeat = Math.max(0, slowBeat - 1);
     if (slowBeat >= 2 && !liteMode) {
@@ -5469,7 +5982,7 @@ function frame(now) {
       liteStage++;
       // extra rescue step: thin the outer grass rings a little more — the walkers, the near meadow and the flowers
       // are NEVER hidden or frozen, whatever the frame rate does
-      if (liteStage >= 2) for (const m of scene.children) if (m.isInstancedMesh && /^floralia-meadowGrass(Wide|Far)/.test(m.name || '')) m.count = Math.max(1, Math.ceil(m.count * 0.7));
+      if (liteStage >= 2) thinPlants(/^floralia-meadowGrass(Wide|Far)/,.7);
     }
     if (couple.ready && !couple.group.visible) couple.group.visible = true;
     if (changed) { onResize(); resCool = now; }
@@ -5483,11 +5996,11 @@ function frame(now) {
   }
 
   updateLounge(dt, elapsed);
-  updateCamera(dt);
+  updateCamera(dt, Math.min(.25,rawDt));
   updateCouple(dt, elapsed);
   Object.assign(envInfo, updateEnvironment(elapsed));
   updateSeaScreen(dt, elapsed);
-  composer.render();
+  cullPlants(); renderer.info.reset(); composer.render();
 
   frames++;
   if (now - fpsT > 1000) { fps = Math.round((frames * 1000) / (now - fpsT)); frames = 0; fpsT = now; }
@@ -5511,7 +6024,7 @@ function frame(now) {
       state: { year: +state.yearPhase.toFixed(3), time: +state.timeOfDay.toFixed(2), speed: state.speed, roam: state.roam },
       cam: camera.position.toArray().map((v) => +v.toFixed(1)),
       render: { calls: renderer.info.render.calls, tris: renderer.info.render.triangles },
-      bloom: +bloom.strength.toFixed(2), loader: loaderEl.className, rs: renderScale, msaa: MSAA, rtSamples: composer.renderTarget1.samples, gpuClass: WEAK_GPU ? 'lite' : 'full',
+      bloom: +bloom.strength.toFixed(2), loader: loaderEl.className, rs: renderScale, msaa: MSAA, rtSamples: composer.readBuffer.samples, gpuClass: WEAK_GPU ? 'lite' : 'full',
       poke: [pokeSlot, +(elapsed - puffT0).toFixed(2)],
     });
   }
@@ -5587,6 +6100,8 @@ async function boot() {
   }, 'painting the sky…', 'sky');
 
   await Promise.allSettled(tasks);
+  // Avoid rendering an empty depth map when all shadows are baked/contact decals.
+  sunLight.castShadow = !NO_SHADOW && scene.children.some(m => m.castShadow && m.isMesh);
   if (QS.get('lite') === '1' || WEAK_GPU) { enableLiteMode(); if (renderScale > 0.82) renderScale = 0.82; onResize(); }
   // let shaders compile & first frames draw (timers back up rAF so the loader also finishes in a hidden/background tab)
   await new Promise((r) => { let done = false; const fin = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(() => requestAnimationFrame(fin)); setTimeout(fin, 150); });
@@ -5601,7 +6116,7 @@ async function boot() {
 window.__garden = {
   ready: false,
   state, U, errors, loadedInfo, weather, skyU, SKY, SEASON,
-  camera, scene, renderer, bloom, composer, terrainHeight, orbit: () => orbitT, couple, roam, forest, seaScreen, lounge, mp,
+  camera, scene, renderer, bloom, composer, hug, terrainHeight, orbit: () => orbitT, couple, roam, forest, seaScreen, lounge, mp,
   get fps() { return fps; }, get env() { return { ...envInfo, w: [...envInfo.w] }; },
   get roamPos() { return roam.pos.toArray(); },
   // deterministic single-frame step for automated visual tests (independent of requestAnimationFrame pacing)
@@ -5617,7 +6132,7 @@ window.__garden = {
     updateCouple(dt, elapsed);
     Object.assign(envInfo, updateEnvironment(elapsed));
     updateSeaScreen(dt, elapsed);
-    composer.render();
+    cullPlants(); renderer.info.reset(); composer.render();
   },
   setTime(h) { state.timeOfDay = ((h % 24) + 24) % 24; },
   setSeason(p) { state.yearPhase = ((p % 4) + 4) % 4; },
