@@ -36,7 +36,9 @@ The forest is grouped into spatial cells. Large flower and grass batches keep a 
 
 Hold WASD or the arrow keys to walk at 1.8 world units per second, then accelerate automatically to a full sprint at 6.8 after 1.65 seconds. Shift reaches the same sprint in half a second. Changing direction preserves the ramp. Stop moving to reset it.
 
-Both players use the same distance-driven gait and two-segment leg solver. The feet follow the triangles of the ground mesh. Remote motion uses a 100 ms pose buffer. Room names, player roles, shared screen controls and MQTT topics remain compatible with the original game.
+Both players use the same distance-driven gait and two-segment leg solver. The feet follow the triangles of the ground mesh.
+
+Local controls respond immediately. Moving players send about 30 poses per second, with extra updates for abrupt turns and gait changes. Idle players send four per second. Remote movement follows the sender’s frame timestamps with a 14–85 ms adaptive buffer. If a packet arrives late, the game predicts at most 100 ms of travel, then waits for fresh input. These figures exclude network transit time. Room names, player roles, shared screen controls and MQTT topics remain compatible with the original game. Both players should reload the updated version for the full benefit.
 
 For profiling, inspect `window.__garden.rendererInfo()` after loading. These counts include the whole frame. Compare the same camera, season, clock and quality settings. Use the browser performance profiler for frame times on the target GPU.
 

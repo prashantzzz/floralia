@@ -4607,7 +4607,7 @@ const hug = (() => {
 })();
 
 
-function updateCouple(dt, elapsed) {
+function updateCouple(dt, elapsed, stamp=performance.now()) {
   if (!couple.ready) return;
   if (hug.active && !mp.active && !lounge.on && !roam.moving) {
     for (const c of couple.chars) {
@@ -4617,16 +4617,16 @@ function updateCouple(dt, elapsed) {
       c.shadow.rotation.y=c.yaw;
       animateWalker(c,dt);
     }
-  } else moveCouple(dt,elapsed);
+  } else moveCouple(dt,elapsed,stamp);
   if (hug.active && !lounge.on && lounge.cam<.01) {
     for (const c of couple.chars) hug.pose(c);
     hug.frame();
   }
 }
 
-function moveCouple(dt, elapsed) {
+function moveCouple(dt, elapsed, stamp) {
   if (!couple.ready) return;
-  if (mp.active) { mp.updateCouple(dt, elapsed); return; }
+  if (mp.active) { mp.updateCouple(dt, elapsed, stamp); return; }
   if (lounge.on) { lounge.updateCouple(dt, elapsed); return; }
   let moving = 0;
   if (state.roam) {
@@ -4687,8 +4687,8 @@ function moveCouple(dt, elapsed) {
    • First visitor in the room becomes the BOY, the second becomes the GIRL,
      everyone else joins as a read-only spectator.
    • Each player's browser simulates only its own character and publishes its
-     pose (~13 Hz); the other clients ease that character toward the received
-     pose, so both players move independently and spectators just watch.
+     pose up to 30 times/s in motion. Receivers use sender-timed samples
+     and short, bounded prediction to absorb uneven relay delivery.
    • Default room is "main" (first two openers of the link get the seats).
      Add ?room=yourcode for a private two-player room, ?mp=0 for solo play.
    ════════════════════════════════════════════════════════════════════════ */
@@ -4700,9 +4700,10 @@ const mp = (() => {
       boy: { active: false, hasPose: false, x: 0, z: 0, yaw: 0, mode: 'idle', lastRx: 0 },
       girl: { active: false, hasPose: false, x: 0, z: 0, yaw: 0, mode: 'idle', lastRx: 0 },
     },
-    local: { x: 0, z: 0, yaw: 0, mode: 'idle' }, spawn: [], sceneCenter: { x: 0, z: 0 },
+    local: { x: 0, z: 0, vx: 0, vz: 0, yaw: 0, mode: 'idle' }, spawn: [], sceneCenter: { x: 0, z: 0 },
     localIndex: 0, autoEntered: false, worldPrepared: false, scrTs: 0, scrBy: '',
-    lastPubT: -1, lastPubMode: '', client: null, everConnected: false, reconnectTimer: 0, attempts: 0,
+    nextPub: 0, lastPubMode: '', lastSend: 0, sentVX: 0, sentVZ: 0, lastFrame: null,
+    client: null, everConnected: false, reconnectTimer: 0, attempts: 0,
   };
   const BROKER_URL = 'wss://broker.emqx.io:8084/mqtt';
   const CONNECT_TIMEOUT = 6500;
@@ -4793,19 +4794,88 @@ const mp = (() => {
       }
     }
   }
+  // Packets are spaced on the sender's animation clock. Arrival time is only
+  // used to estimate the clock offset and how much playout slack we need.
   function applyPose(role, m) {
     const x = Number(m.x), z = Number(m.z), yaw = Number(m.yaw);
-    if (!isFinite(x) || !isFinite(z) || !isFinite(yaw)) return;
-    const R = S.remote[role];
-    const time = performance.now();
-    if (!R.hasPose || time - R.received > 500) R.samples = [];
-    R.received = time;
-    R.samples.push({x,z,yaw,time});
-    if (R.samples.length > 10) R.samples.shift();
-    R.x = x; R.z = z; R.yaw = yaw;
-    R.mode = (m.mode === 'run' || m.mode === 'walk' || m.mode === 'lounge') ? m.mode : 'idle';
-    R.hasPose = true; R.active = true; R.lastRx = Date.now();
+    if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(yaw)) return;
+    const R = S.remote[role], now = performance.now();
+    const live = R.hasPose && now - R.received < 500;
+    // A heartbeat repeats the last position on an independent timer. Inserting
+    // it into a moving stream creates a short artificial stop every second.
+    if (live && m.t === 'hb') return;
+    const mode = ['run','walk','lounge'].includes(m.mode) ? m.mode : 'idle';
+    const clock = Number.isFinite(m.tick) ? 'tick' : Number.isFinite(m.ts) ? 'ts' : null;
+    const time = clock ? m[clock] : now; // also accept older clients
+    if (R.hasPose && clock && R.clock === clock && time <= R.time) return;
+    const transit = now - time;
+    const reset = !live || clock !== R.clock || mode === 'lounge' || R.mode === 'lounge'
+      || time - R.time > 500 || Math.hypot(x-R.x,z-R.z) > 3.5;
+    if (reset) {
+      R.samples = [];
+      R.base = transit;
+      R.jitter = 0;
+      R.offset = transit + 14;
+    } else {
+      // The lowest observed transit includes the unknown difference between
+      // the two clocks. Let it drift gradually as the route changes.
+      R.base = Math.min(transit, R.base + (time - R.time) * .004);
+      R.jitter += .12 * (Math.min(100, transit - R.base) - R.jitter);
+    }
+    const moving = mode === 'walk' || mode === 'run';
+    const rate = reset ? 0 : 1000 / Math.max(1,time - R.time);
+    let vx = 0, vz = 0;
+    if (moving) {
+      vx = Number.isFinite(m.vx) ? m.vx : (reset ? 0 : (x-R.x)*rate);
+      vz = Number.isFinite(m.vz) ? m.vz : (reset ? 0 : (z-R.z)*rate);
+      const speed = Math.hypot(vx,vz);
+      if (speed > 7.2) { vx *= 7.2/speed; vz *= 7.2/speed; }
+    }
+    const turn = moving && rate ? Math.atan2(Math.sin(yaw-R.yaw),Math.cos(yaw-R.yaw))*rate : 0;
+    R.samples.push({x,z,yaw,time,vx,vz,turn:clamp(turn,-9,9)});
+    if (R.samples.length > 12) R.samples.shift();
+    R.x=x; R.z=z; R.yaw=yaw; R.mode=mode;
+    R.clock=clock; R.time=time; R.received=now;
+    R.hasPose=true; R.active=true; R.lastRx=Date.now();
   }
+
+  function followRemote(c, R, stamp, dt) {
+    // Simulation dt is capped at 50 ms. After a slow frame, catch up to
+    // the actual playout clock rather than accumulating extra visual lag.
+    const frameDt = R.lastFrame == null ? dt : clamp((stamp-R.lastFrame)/1000,0,.2);
+    R.lastFrame = stamp;
+    const q = R.samples;
+    // Slew the delay instead of changing playback speed on each arrival.
+    const desired = R.base + clamp(14 + 1.4*R.jitter,14,85);
+    R.offset += clamp((desired-R.offset)*(1-Math.exp(-dt*3)), -dt*70, dt*70);
+    const time = stamp - R.offset;
+    while (q.length > 1 && q[1].time <= time) q.shift();
+    const a=q[0], b=q[1];
+    let x=a.x, z=a.z, yaw=a.yaw;
+    if (b) {
+      const t = clamp((time-a.time)/(b.time-a.time),0,1);
+      x += (b.x-x)*t;
+      z += (b.z-z)*t;
+      yaw += Math.atan2(Math.sin(b.yaw-yaw),Math.cos(b.yaw-yaw))*t;
+    } else if (time > a.time) {
+      // Coast across a late packet, then brake smoothly to a stop. Never
+      // predict more than 100 ms of travel, even after a long disconnect.
+      const age = Math.min(140,time-a.time);
+      const lead = (age - Math.max(0,age-60)**2 / 160) * .001;
+      x += a.vx*lead;
+      z += a.vz*lead;
+      yaw += clamp(a.turn*lead,-.3,.3);
+    }
+    // Hide small prediction errors without dragging a newly seated player
+    // or someone leaving a lounger across the map.
+    const teleport = Math.hypot(x-c.px,z-c.pz) > 3.5;
+    const blend = teleport ? 1 : 1-Math.exp(-frameDt*40);
+    c.px += (x-c.px)*blend;
+    c.pz += (z-c.pz)*blend;
+    const turnBlend = teleport ? 1 : 1-Math.exp(-frameDt*32);
+    c.yaw += Math.atan2(Math.sin(yaw-c.yaw),Math.cos(yaw-c.yaw))*turnBlend;
+  }
+
   function publishHb() {
     if (!S.client || !S.connected) return;
     try {
@@ -4819,16 +4889,35 @@ const mp = (() => {
       S.client.publish(T_HB, JSON.stringify(msg), { qos: 0 });
     } catch (e) {}
   }
-  function publishState() {
+  function publishState(stamp=performance.now()) {
     if (!S.client || !S.connected || !S.isPlayer()) return;
+    const p = S.local;
     try {
       S.client.publish(T_ST, JSON.stringify({
-        t: 'st', id: S.cid, role: S.role,
-        x: +S.local.x.toFixed(2), z: +S.local.z.toFixed(2), yaw: +S.local.yaw.toFixed(3),
-        mode: S.local.mode, ts: Date.now(),
-      }), { qos: 0 });
+        t:'st', id:S.cid, role:S.role, mode:p.mode, ts:Date.now(),
+        tick:Math.round(stamp*10)/10,
+        x:+p.x.toFixed(3), z:+p.z.toFixed(3), yaw:+p.yaw.toFixed(4),
+        vx:+p.vx.toFixed(2), vz:+p.vz.toFixed(2),
+      }), { qos:0 });
     } catch (e) {}
   }
+
+  function streamMotion(stamp) {
+    const p=S.local;
+    const moving=p.mode==='walk' || p.mode==='run';
+    const turned=moving && stamp-S.lastSend >= 15 &&
+      Math.hypot(p.vx-S.sentVX,p.vz-S.sentVZ) > 1.5;
+    const changed=p.mode!==S.lastPubMode || turned;
+    if (!changed && stamp+.5 < S.nextPub) return;
+    // Keep a deadline rather than waiting a fixed number of frames after
+    // each send. A missed deadline sends only the newest pose, never a burst.
+    const period = moving ? 1000/30 : (changed ? 65 : 250);
+    S.nextPub = (changed || stamp-S.nextPub >= period ? stamp : S.nextPub) + period;
+    S.lastPubMode=p.mode;
+    S.lastSend=stamp; S.sentVX=p.vx; S.sentVZ=p.vz;
+    publishState(stamp);
+  }
+
   // Use the existing state topic. Gesture messages contain seat IDs and
   // an orientation only. They never set the partner's network position.
   S.sendHug = (h,end) => {
@@ -4890,7 +4979,7 @@ const mp = (() => {
       if (prev !== role) {
         const sp = S.spawn[S.localIndex];
         S.local.x = sp.x; S.local.z = sp.z; S.local.yaw = sp.yaw; S.local.mode = 'idle';
-        S.lastPubT = -1; S.lastPubMode = '';
+        S.nextPub = 0; S.local.vx = S.local.vz = 0; S.lastPubMode = '';
         if (S.autoEntered && state.roam) {
           roam.pos.set(sp.x, 0, sp.z); roam.yaw = sp.yaw; roam.heading = sp.yaw;
         }
@@ -4947,7 +5036,7 @@ const mp = (() => {
   // called by the lounge module when this browser's character lies down / gets up
   S.setLocalPose = (x, z, yaw, mode) => {
     S.local.x = x; S.local.z = z; S.local.yaw = yaw; S.local.mode = mode;
-    S.lastPubMode = '';
+    S.local.vx = S.local.vz = 0; S.lastPubMode = '';
     if (S.connected) { publishHb(); publishState(); }
     refreshRoleUI();
   };
@@ -5007,7 +5096,7 @@ const mp = (() => {
       prepareWorldForMultiplayer();
       publishHb();
       refreshRoleUI();
-      if (!needDecide) { syncView(); S.lastPubT = -1; publishState(); }
+      if (!needDecide) { syncView(); S.nextPub = 0; publishState(); }
     });
     client.on('message', (topic, payload) => { if (client === S.client) handleMessage(topic, payload); });
     client.on('error', () => {
@@ -5032,7 +5121,7 @@ const mp = (() => {
   }, 450);
 
   /* ---------- per-frame simulation of local + remote characters ---------- */
-  S.updateCouple = (dt, elapsed) => {
+  S.updateCouple = (dt, elapsed, stamp=performance.now()) => {
     if (couple.chars.length < 2) return;
     const now = Date.now();
     prunePeers(now); recomputeSeats();
@@ -5058,6 +5147,13 @@ const mp = (() => {
             }
             S.local.mode = (roam.moving || 0) > 0.05 ? (roam.sprint ? 'run' : 'walk') : 'idle';
           } else if (S.local.mode !== 'idle') S.local.mode = 'idle';
+          // Actual displacement after terrain and shoreline constraints,
+          // not the requested speed (which can point into a wall).
+          const frameSeconds = S.lastFrame == null ? dt : (stamp-S.lastFrame)/1000;
+          S.lastFrame = stamp;
+          const rate = S.local.mode==='idle' ? 0 : 1/Math.max(.001,dt,frameSeconds);
+          S.local.vx = (S.local.x-c.px)*rate;
+          S.local.vz = (S.local.z-c.pz)*rate;
           c.px = S.local.x; c.pz = S.local.z; c.yaw = S.local.yaw; c.py = terrainHeight(c.px, c.pz);
           c.root.position.set(c.px, c.py - c.minY, c.pz);
           c.root.rotation.set(0, c.yaw + Math.PI, 0);
@@ -5071,21 +5167,14 @@ const mp = (() => {
         if (seated && R.hasPose && R.mode === 'lounge') {
           lounge.reclineChar(i, c, dt, 1 - Math.exp(-dt * 3.8));
         } else {
-          const sp = S.spawn[i];
-          const hasPose = seated && R.hasPose;
-          let tx = hasPose ? R.x : sp.x, tz = hasPose ? R.z : sp.z, tyaw = hasPose ? R.yaw : sp.yaw;
-          if (hasPose) {
-            const q = R.samples, time = performance.now() - 100;
-            while (q.length > 1 && q[1].time <= time) q.shift();
-            if (q.length > 1) {
-              const [a,b] = q, t = clamp((time-a.time)/Math.max(1,b.time-a.time),0,1);
-              tx = a.x + t*(b.x-a.x); tz = a.z + t*(b.z-a.z);
-              tyaw = a.yaw + t*Math.atan2(Math.sin(b.yaw-a.yaw),Math.cos(b.yaw-a.yaw));
-            }
+          if (seated && R.hasPose) {
+            followRemote(c,R,stamp,dt);
+          } else {
+            const sp=S.spawn[i], k=1-Math.exp(-dt*3.5);
+            c.px += (sp.x-c.px)*k;
+            c.pz += (sp.z-c.pz)*k;
+            c.yaw += Math.atan2(Math.sin(sp.yaw-c.yaw),Math.cos(sp.yaw-c.yaw))*k;
           }
-          const kp = 1 - Math.exp(-dt * (hasPose ? 28 : 3.5));
-          c.px += (tx - c.px) * kp; c.pz += (tz - c.pz) * kp;
-          let dy = tyaw - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); c.yaw += dy * (1 - Math.exp(-dt * 11));
           const gy = terrainHeight(c.px, c.pz); c.py += (gy - c.py) * (1 - Math.exp(-dt * 12));
           // stand up smoothly if they were just lying on a lounger
           c.root.rotation.x += (0 - c.root.rotation.x) * (1 - Math.exp(-dt * 9));
@@ -5104,11 +5193,7 @@ const mp = (() => {
     } else {
       couple.pos.set(S.sceneCenter.x, 0, S.sceneCenter.z); couple.yaw = c0.yaw;
     }
-    // publish our own pose (~13 Hz, or immediately whenever our gait changes)
-    if (S.isPlayer() && (elapsed - S.lastPubT > 0.075 || S.local.mode !== S.lastPubMode)) {
-      S.lastPubT = elapsed; S.lastPubMode = S.local.mode;
-      publishState();
-    }
+    if (S.isPlayer() && S.connected) streamMotion(stamp);
   };
 
   S.orbitCenter = () => S.sceneCenter;
@@ -5997,7 +6082,7 @@ function frame(now) {
 
   updateLounge(dt, elapsed);
   updateCamera(dt, Math.min(.25,rawDt));
-  updateCouple(dt, elapsed);
+  updateCouple(dt, elapsed, now);
   Object.assign(envInfo, updateEnvironment(elapsed));
   updateSeaScreen(dt, elapsed);
   cullPlants(); renderer.info.reset(); composer.render();
