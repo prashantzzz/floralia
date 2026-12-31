@@ -15,6 +15,7 @@ Just open `index.html` in a modern browser (Chrome or Edge recommended with hard
 - **Speed / Season / Time** sliders in the top-left panel
 - **Roam** (`R`) — walk the garden as the couple: `W A S D` move, mouse to look (including up into the sky), `Shift` to sprint
 - **Click** the blooms to ruffle them
+- **Sea Story screen** — walk down to the beach and tap the glowing rune stone (on the right side of the shore) to unfold a large screen just above the sea. Hover and scroll (or drag) the article on the left to read; click the left/right arrows (or drag the picture) to flip through the postcards. Tap the rune stone again to close the screen. In Roam, aim with the reticle at the centre of the view.
 - **Fullscreen** — button or `F`
 
 ## Credits
