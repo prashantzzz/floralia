@@ -4729,12 +4729,12 @@ const act = (() => {
       },
       pose(h, c, boy) {
         const s = boy ? 1 : -1, sc = c.scale, lat = .022;
-        const gap = .64 - .075 * h.lean;
-        const liftY = boy ? 0 : .052 * h.lean;                  // she rises on tiptoe
+        const gap = .63 - .07 * h.lean;
+        const liftY = boy ? 0 : .055 * h.lean;                  // she rises on tiptoe
         placeChar(h, c, boy, -s * gap / 2, s * lat, liftY);
-        const hip = .985 - (boy ? .05 : -.012) * h.lean;
-        const leanX = .21 * h.lean;
-        const leanZ = .125 * h.lean;                            // both heads tilt the same way, meeting in the middle
+        const hip = .985 - (boy ? .052 : -.014) * h.lean;
+        const leanX = .22 * h.lean;
+        const leanZ = .135 * h.lean;                            // both heads tilt the same way, meeting in the middle
         setBody(c, hip, leanX, 0, leanZ, 0, 0, 0);
         const toe = boy ? 0 : .34 * h.lean;
         for (const leg of c.legs) plantLeg(leg, hip, (leg.s > 0 ? .05 : -.04) + .02 * h.lean, 0, 0, toe);
@@ -4754,25 +4754,25 @@ const act = (() => {
         }
       },
       fx(h) {
-        const hb = h.t - 1.75, baseY = walkingSurface(h.x, h.z) + 1.9;
+        const hb = h.t - 1.75, baseY = walkingSurface(h.x, h.z) + 1.94;
         for (let i = 0; i < hearts.length; i++) {
           const sp = hearts[i], age = hb - i * .36;
           const live = age > 0 && age < 2.1 && h.release === null && h.lean > .1;
           sp.visible = live;
           if (!live) continue;
-          const wob = Math.sin(age * 2.6 + i * 1.7) * .085, jx = HX[i], jz = HZ[i];
-          sp.position.set(h.x + jx * h.cs + jz * h.sn + wob * h.cs, baseY + age * .42 + .04 * Math.sin(age * 5 + i), h.z - jx * h.sn + jz * h.cs - wob * h.sn);
+          const wob = Math.sin(age * 2.6 + i * 1.7) * .095, jx = HX[i], jz = HZ[i];
+          sp.position.set(h.x + jx * h.cs + jz * h.sn + wob * h.cs, baseY + age * .44 + .04 * Math.sin(age * 5 + i), h.z - jx * h.sn + jz * h.cs - wob * h.sn);
           const grow = ss(0, .32, age), fadeOut = 1 - ss(1.35, 2.1, age);
-          sp.scale.setScalar((.12 + .08 * grow) * (.8 + .2 * fadeOut));
+          sp.scale.setScalar((.15 + .09 * grow) * (.8 + .2 * fadeOut));
           sp.material.opacity = Math.min(1, grow * 1.6) * fadeOut * .95;
         }
         for (const sp of pows) sp.visible = false;
       },
-      frame(h) { setCam(h, 2.25, 1.55, 1.6, 1.3, .985, .17); },
+      frame(h) { setCam(h, 2.2, 1.55, 1.6, 1.32, .985, .17); },
     },
 
     fight: {
-      key: 'G', stop: 'Stop', duration: 6.3, fade: .5, gap: .56, lat: .03, T0: 1.05, P: 1.15, beats: 4,
+      key: 'G', stop: 'Stop', duration: 6.3, fade: .5, gap: .74, lat: .03, T0: 1.05, P: 1.15, beats: 4,
       timeline(h, t, left, fade) {
         const K = this;
         h.turn = ss(0, .5, t) * ss(0, .55, left);
@@ -4796,29 +4796,32 @@ const act = (() => {
         const defending = h.beat >= 0 && !attacking;
         const wind = attacking ? h.wind : 0, strike = attacking ? h.strike : 0, recoil = defending ? h.recoil : 0;
         const ready = h.ready;
-        const advW = strike * .115 - wind * .025 - recoil * .075;          // world metres along the pair axis, + toward partner
+        const advW = strike * .13 - wind * .03 - recoil * .085;          // world metres along the pair axis, + toward partner
         placeChar(h, c, boy, s * (advW - gap / 2), s * lat, 0);
-        const bounce = ready * .012 * Math.sin(h.t * 11 + (boy ? 0 : 1.2));
-        const hip = .985 - ready * (.085 + .06 * strike + .035 * recoil) + bounce;
-        const leanX = ready * (.10 + .22 * strike - .13 * wind - .22 * recoil);
-        const twist = ready * (attacking ? (-.38 * wind + .26 * strike) : (boy ? .18 : -.18) * recoil);
-        const leanZ = ready * (attacking ? s * (-.05 * wind + .04 * strike) : 0);
+        const bounce = ready * .014 * Math.sin(h.t * 11 + (boy ? 0 : 1.2));
+        const hip = .985 - ready * (.10 + .05 * strike + .05 * recoil) + bounce;
+        const leanX = ready * (.10 + .24 * strike - .14 * wind - .26 * recoil);
+        const twist = ready * (attacking ? (-.42 * wind + .30 * strike) : (boy ? .2 : -.2) * recoil);
+        const leanZ = ready * (attacking ? s * (-.06 * wind + .05 * strike) : 0);
         setBody(c, hip, leanX, twist, leanZ, 0, 0, 0);
-        // Fists up in a guard; the right arm winds up and swings at the partner on this character's beats.
-        for (const leg of c.legs) plantLeg(leg, hip, (leg.s > 0 ? .085 : -.07) - advW / sc, 0, leg.s * .015, 0);
+        // staggered boxing stance, feet stay planted while the root lunges or recoils
+        for (const leg of c.legs) plantLeg(leg, hip, (leg.s > 0 ? .10 : -.08) - advW / sc, 0, leg.s * .02, 0);
+        const hitArm = boy ? h.side : -h.side;             // swing with the arm on the camera's side
         for (const leg of c.legs) {
           const a = leg.s;
-          const gx = -2 * lat + a * .105, gy = 1.555 + .03 * recoil, gz = .24 - .06 * recoil;
-          if (a === -1 && attacking) {
-            const wx = -2 * lat + a * .27, wy = 1.64, wz = -.07;
-            const hx = -2 * lat + .025, hy = boy ? 1.55 : 1.55 / sc, hz = (gap + .075 * recoil - advW - .03) / sc;
+          const gx = -2 * lat + a * .10, gy = 1.61 + .02 * recoil, gz = .30 - .06 * recoil;
+          if (a === hitArm) {
+            // wind the fist up beside the shoulder, then thrust it at the partner
+            const wx = -2 * lat + a * .30, wy = 1.68, wz = -.06;
+            const hx = -2 * lat + .02, hy = boy ? 1.56 : 1.52 / sc, hz = (gap + .085 * recoil - advW - .04) / sc;
             _a.set(gx + (wx - gx) * wind + (hx - gx) * strike,
                    gy + (wy - gy) * wind + (hy - gy) * strike,
                    gz + (wz - gz) * wind + (hz - gz) * strike);
-            _b.set(a * .75, -.55, -.2);
+            _b.set(a * .65, -.65, -.15);
           } else {
-            _a.set(gx, gy, gz);
-            _b.set(a * .85, -.5, -.15);
+            // the off hand stays up by the chin, pulling back while swinging
+            _a.set(gx - .02 * (wind + strike), gy - .03 * strike, gz - .06 * (wind + strike));
+            _b.set(a * .8, -.6, -.1);
           }
           reach(leg, c, _a, _b, ready);
         }
@@ -4830,13 +4833,13 @@ const act = (() => {
         if (h.beat >= 0 && dt >= 0 && dt < .3 && h.release === null) {
           const victimGirl = (h.beat % 2 === 0);                 // even beats: the boy swings at the girl
           const side = victimGirl ? 1 : -1;
-          const ax = side * (K.gap / 2 + .075 * h.recoil), lat = side * K.lat;
+          const ax = side * (K.gap / 2 + .085 * h.recoil - .13), lat = side * K.lat;
           const px = h.x + ax * h.sn + lat * h.cs, pz = h.z + ax * h.cs - lat * h.sn;
           const sp = pows[0];
           sp.visible = shown = true;
-          sp.position.set(px + .08 * h.sn * side, walkingSurface(px, pz) + (victimGirl ? 1.58 : 1.5), pz);
+          sp.position.set(px, walkingSurface(px, pz) + (victimGirl ? 1.6 : 1.54), pz);
           const grow = ss(0, .07, dt), out = 1 - ss(.1, .3, dt);
-          sp.scale.setScalar((.34 + .26 * grow) * (.6 + .4 * out));
+          sp.scale.setScalar((.36 + .26 * grow) * (.6 + .4 * out));
           sp.material.opacity = out;
           sp.material.rotation = victimGirl ? -.25 : .25;
         }
@@ -4846,10 +4849,10 @@ const act = (() => {
       },
       frame(h) {
         const sh = h.hit;
-        setCam(h, 3.1, 1.95, 1.5, 1.1, .95, .31, 0, 0);
+        setCam(h, 2.9, 1.9, 1.5, 1.1, .98, .1, 0, 0);
         if (sh > .002 && cameraOffset) {
           // tiny comic camera jolt on impact
-          target.x += Math.sin(h.t * 97) * .024 * sh; target.y += Math.cos(h.t * 83) * .02 * sh;
+          target.x += Math.sin(h.t * 97) * .026 * sh; target.y += Math.cos(h.t * 83) * .022 * sh;
           camera.lookAt(target);
         }
       },
@@ -4861,7 +4864,7 @@ const act = (() => {
         h.turn = ss(0, .5, t) * ss(0, .55, left);
         h.approach = ss(.2, 1.0, t) * ss(.15, 1.0, left);
         h.up = ss(1.2, 2.35, t) * (1 - ss(4.75, 5.85, t)) * fade;
-        h.hold = ss(.5, 1.05, t) * (1 - ss(.55, 1.1, left)) * fade;
+        h.hold = ss(.5, 1.05, t) * ss(.25, 1.0, left) * fade;
         h.wave = ss(.05, .8, h.up);
         h.camera = ss(0, 1.12, t) * ss(0, 1.05, left) * fade;
         h.turn *= fade; h.approach *= fade;
@@ -4930,29 +4933,22 @@ const act = (() => {
         for (const k of ['turn', 'approach', 'down', 'camera']) h[k] *= fade;
       },
       pose(h, c, boy) {
-        const s = boy ? 1 : -1, gap = .88, lat = .025, down = h.down;
+        const s = boy ? 1 : -1, gap = .84, lat = .03, down = h.down;
         placeChar(h, c, boy, -s * gap / 2, s * lat, 0);
-        const hip = .985 - .34 * down;
-        const leanX = .24 * down + .02 * down * Math.sin(h.t * 1.7 + (boy ? .6 : 0));
-        const leanZ = .035 * down * Math.sin(h.t * 1.35 + (boy ? 0 : 1.9));
+        const hip = .985 - .40 * down;
+        const leanX = .40 * down + .03 * down * Math.sin(h.t * 2.1 + (boy ? .6 : 0));
+        const leanZ = .05 * down * Math.sin(h.t * 1.35 + (boy ? 0 : 1.9));
         setBody(c, hip, leanX, 0, leanZ, 0, 0, 0);
-        for (const leg of c.legs) plantLeg(leg, hip, .085, 0, leg.s * .035 * down, 0);
+        for (const leg of c.legs) plantLeg(leg, hip, .04, 0, leg.s * .05 * down, 0);
+        // both crouch down low, hands resting on their knees, peeking at each other
         for (const leg of c.legs) {
           const a = leg.s;
-          if (boy) {
-            // he rests his hands on his thighs and looks at her
-            _a.set(a * .115, hip + .01, .30);
-            _b.set(a * .9, .1, -.35);
-            reach(leg, c, _a, _b, down);
-          } else {
-            // she cups her cheeks
-            _a.set(a * .118, 1.69, .135);
-            _b.set(a * .95, -.3, -.12);
-            reach(leg, c, _a, _b, down, true);
-          }
+          _a.set(a * .125, hip + .02, .30);
+          _b.set(a * .9, .05, -.45);
+          reach(leg, c, _a, _b, down);
         }
       },
-      frame(h) { setCam(h, 2.8 - .25 * h.down, 1.7, 1.62 - .55 * h.down, 1.1 - .3 * h.down, .966, .259); },
+      frame(h) { setCam(h, 2.55 - .1 * h.down, 1.7, 1.6 - .72 * h.down, 1.1 - .42 * h.down, .966, .259); },
     },
   };
 
@@ -5076,7 +5072,7 @@ const act = (() => {
   }
   return { update, pose, frame, key, press, receive, _seek,
     get active() { return !!active; }, get kind() { return active ? active.kind : ''; }, get visible() { return bar && !bar.hidden; },
-    get debug() { return active ? { kind: active.kind, t: active.t, release: active.release, started: active.started, now: performance.now() } : null; } };
+    get debug() { return active ? { kind: active.kind, t: active.t, release: active.release, started: active.started, now: performance.now(), beat: active.beat, u: active.u, wind: active.wind, strike: active.strike, recoil: active.recoil, side: active.side, ready: active.ready, help: active.hold, up: active.up, down: active.down, lean: active.lean } : null; } };
 })();
 
 
