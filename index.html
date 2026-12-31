@@ -708,13 +708,13 @@ const skyFrag = /* glsl */`
 
     // — crescent moon —
     float md = max(dot(dir, uMoonDir), 0.0);
-    float moonHalo = pow(md, 110.0) * 0.34 + pow(md, 14.0) * 0.075;
+    float moonHalo = pow(md, 110.0) * 0.52 + pow(md, 16.0) * 0.15 + pow(md, 4.0) * 0.05;
     vec2 mp = vec2(dot(dir, uMoonRight), dot(dir, uMoonUp)) / 0.036;
     float disc = 1.0 - smoothstep(0.86, 1.0, length(mp));
     float cut = 1.0 - smoothstep(0.78, 0.97, length(mp - vec2(0.40, 0.17)));
     float crescent = disc * (1.0 - 0.965 * cut);
     float moonShape = crescent + disc * 0.055;
-    col += uMoonColor * (moonShape * 2.6 + moonHalo * (0.25 + 0.75 * disc)) * uMoonVis;
+    col += uMoonColor * (moonShape * 2.9 + moonHalo * (0.30 + 1.0 * disc)) * uMoonVis;
 
     // — twinkling stars + a clear, structured Milky Way (night only — uniform branch keeps daytime cheap) —
     if (uNight > 0.003) {
@@ -790,10 +790,10 @@ if (QS.get('sky') === '0') skyDome.visible = false;
    Sky keyframes by sun elevation (linear colours)
    ———————————————————————————————————————————————————————————————— */
 const skyKeys = [
-  { e: -1.00, zenith: C(0.030, 0.055, 0.150), horizon: C(0.070, 0.105, 0.230), sunCol: C(1.00, 0.45, 0.30), sunI: 0.0, hemiSky: C(0.18, 0.26, 0.48), hemiGround: C(0.034, 0.048, 0.082), hemiI: 0.86, fogCol: C(0.050, 0.075, 0.155), cloudLit: C(0.13, 0.17, 0.30), cloudDark: C(0.030, 0.042, 0.090), moonI: 0.56 },
-  { e: -0.30, zenith: C(0.045, 0.080, 0.200), horizon: C(0.115, 0.135, 0.270), sunCol: C(0.80, 0.40, 0.35), sunI: 0.0, hemiSky: C(0.18, 0.23, 0.42), hemiGround: C(0.032, 0.038, 0.068), hemiI: 0.70, fogCol: C(0.080, 0.090, 0.170), cloudLit: C(0.20, 0.19, 0.32), cloudDark: C(0.055, 0.060, 0.125), moonI: 0.46 },
-  { e: -0.12, zenith: C(0.055, 0.080, 0.230), horizon: C(0.460, 0.235, 0.320), sunCol: C(1.00, 0.45, 0.30), sunI: 0.12, hemiSky: C(0.22, 0.22, 0.42), hemiGround: C(0.060, 0.050, 0.080), hemiI: 0.72, fogCol: C(0.230, 0.155, 0.235), cloudLit: C(0.82, 0.40, 0.44), cloudDark: C(0.110, 0.095, 0.210), moonI: 0.30 },
-  { e: -0.01, zenith: C(0.090, 0.160, 0.390), horizon: C(0.960, 0.520, 0.300), sunCol: C(1.00, 0.55, 0.30), sunI: 1.05, hemiSky: C(0.36, 0.33, 0.46), hemiGround: C(0.100, 0.072, 0.070), hemiI: 0.85, fogCol: C(0.560, 0.330, 0.280), cloudLit: C(1.00, 0.62, 0.42), cloudDark: C(0.250, 0.160, 0.280), moonI: 0.10 },
+  { e: -1.00, zenith: C(0.044, 0.082, 0.220), horizon: C(0.122, 0.174, 0.352), sunCol: C(1.00, 0.45, 0.30), sunI: 0.0, hemiSky: C(0.315, 0.425, 0.745), hemiGround: C(0.092, 0.112, 0.188), hemiI: 1.16, fogCol: C(0.086, 0.118, 0.232), cloudLit: C(0.24, 0.30, 0.47), cloudDark: C(0.070, 0.090, 0.165), moonI: 1.12 },
+  { e: -0.30, zenith: C(0.060, 0.102, 0.250), horizon: C(0.155, 0.195, 0.365), sunCol: C(0.80, 0.40, 0.35), sunI: 0.0, hemiSky: C(0.285, 0.375, 0.660), hemiGround: C(0.080, 0.092, 0.146), hemiI: 1.04, fogCol: C(0.112, 0.138, 0.250), cloudLit: C(0.26, 0.28, 0.45), cloudDark: C(0.080, 0.090, 0.170), moonI: 0.94 },
+  { e: -0.12, zenith: C(0.060, 0.095, 0.260), horizon: C(0.460, 0.235, 0.320), sunCol: C(1.00, 0.45, 0.30), sunI: 0.12, hemiSky: C(0.255, 0.285, 0.500), hemiGround: C(0.080, 0.072, 0.100), hemiI: 0.84, fogCol: C(0.240, 0.165, 0.245), cloudLit: C(0.82, 0.40, 0.44), cloudDark: C(0.110, 0.095, 0.210), moonI: 0.44 },
+  { e: -0.01, zenith: C(0.090, 0.160, 0.390), horizon: C(0.960, 0.520, 0.300), sunCol: C(1.00, 0.55, 0.30), sunI: 1.05, hemiSky: C(0.39, 0.36, 0.50), hemiGround: C(0.110, 0.080, 0.078), hemiI: 0.90, fogCol: C(0.560, 0.330, 0.280), cloudLit: C(1.00, 0.62, 0.42), cloudDark: C(0.250, 0.160, 0.280), moonI: 0.10 },
   { e:  0.12, zenith: C(0.130, 0.270, 0.580), horizon: C(1.000, 0.720, 0.470), sunCol: C(1.00, 0.72, 0.44), sunI: 2.30, hemiSky: C(0.48, 0.46, 0.54), hemiGround: C(0.160, 0.120, 0.080), hemiI: 0.95, fogCol: C(0.780, 0.590, 0.430), cloudLit: C(1.00, 0.80, 0.58), cloudDark: C(0.340, 0.260, 0.340), moonI: 0.0 },
   { e:  0.35, zenith: C(0.026, 0.290, 0.940), horizon: C(0.470, 0.800, 1.000), sunCol: C(1.00, 0.86, 0.64), sunI: 4.05, hemiSky: C(0.56, 0.74, 1.00), hemiGround: C(0.220, 0.200, 0.130), hemiI: 1.16, fogCol: C(0.700, 0.840, 0.960), cloudLit: C(1.42, 1.40, 1.36), cloudDark: C(0.38, 0.50, 0.82), moonI: 0.0 },
   { e:  1.00, zenith: C(0.018, 0.245, 0.915), horizon: C(0.440, 0.780, 1.000), sunCol: C(1.00, 0.90, 0.74), sunI: 4.45, hemiSky: C(0.58, 0.76, 1.00), hemiGround: C(0.230, 0.210, 0.140), hemiI: 1.20, fogCol: C(0.690, 0.830, 0.970), cloudLit: C(1.42, 1.40, 1.36), cloudDark: C(0.40, 0.52, 0.84), moonI: 0.0 },
@@ -853,7 +853,7 @@ const moonLight = new THREE.DirectionalLight(0xa9bfff, 0.4);
 scene.add(moonLight);
 scene.add(moonLight.target);
 
-const MOON_COLOR = C(0.62, 0.74, 1.0);
+const MOON_COLOR = C(0.68, 0.80, 1.0);
 const MOON_SKY_COLOR = new THREE.Color(0.80, 0.88, 1.0);
 const SUMMER_SUN = C(1.0, 0.80, 0.50);
 
@@ -1274,7 +1274,7 @@ const seaScreen = (() => {
   const S = {
     group, baseY, on: false, target: 0, open: 0,
     scrollY: 0, maxScroll: 0, pic: 0, dirty: true,
-    hoverKind: '', hoverBtn: false, hoverArrow: '',
+    hoverKind: '', hoverBtn: false, hoverArrow: '', hoverLounge: false,
     drag: null, consumeClick: false, lastInteract: -1e9, dragDX: 0, labelK: 0,
     mouseX: 0, mouseY: 0, mouseIn: false, hoverT: 0,
   };
@@ -1735,7 +1735,7 @@ const seaScreen = (() => {
     const locked = state.roam && document.pointerLockElement === canvas;
     let cur = '';
     if (!locked) {
-      if (kind === 'button' || kind === 'prev' || kind === 'next' || kind === 'gallery') cur = 'pointer';
+      if (kind === 'button' || kind === 'prev' || kind === 'next' || kind === 'gallery' || kind === 'lounge') cur = 'pointer';
       else if (kind === 'article') cur = S.drag ? 'grabbing' : 'grab';
     }
     canvas.style.cursor = cur;
@@ -1745,6 +1745,7 @@ const seaScreen = (() => {
     else if (kind === 'next') tip = 'Next picture';
     else if (kind === 'article') tip = S.drag ? 'Keep dragging to read' : 'Scroll or drag to read the article';
     else if (kind === 'gallery') tip = 'Drag left or right to turn the pictures';
+    else if (kind === 'lounge') tip = lounge.on ? 'Click a lounger to get up and continue the stroll' : 'Click a lounger to lay back and face the sea';
     if (tipEl) {
       tipEl.textContent = tip;
       tipEl.classList.toggle('hidden', !tip);
@@ -1761,6 +1762,8 @@ const seaScreen = (() => {
     if (isBtn !== S.hoverBtn) { S.hoverBtn = isBtn; drawLabel(); }
     const arr = (kind === 'prev' || kind === 'next') ? kind : '';
     if (arr !== S.hoverArrow) { S.hoverArrow = arr; S.dirty = true; }
+    const isLounge = kind === 'lounge';
+    if (isLounge !== S.hoverLounge) { S.hoverLounge = isLounge; lounge.setHover(isLounge); }
     S.paintHoverDom();
   };
 
@@ -3054,6 +3057,7 @@ function requestLock() {
 }
 function enterRoam() {
   // step into the shoes of the walking couple: keep their place & heading, camera swings in behind them
+  if (lounge.on) lounge.cancelForRoam();
   const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
   roam.yaw = couple.ready ? couple.yaw : e.y;
   roam.heading = couple.ready ? couple.yaw : e.y;
@@ -3154,8 +3158,12 @@ function seaScreenPick(clientX, clientY) {
   _ndc.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(_ndc, camera);
   let best = null;
+  const lt = [];
+  for (const o of lounge.targets) if (o.visible && (!o.parent || o.parent.visible)) lt.push(o);
+  const lh = lt.length ? raycaster.intersectObjects(lt, false) : [];
+  if (lh.length) best = { kind: 'lounge', distance: lh[0].distance, point: lh[0].point };
   const bh = raycaster.intersectObjects(seaScreen.buttonTargets, false);
-  if (bh.length) best = { kind: 'button', distance: bh[0].distance, point: bh[0].point };
+  if (bh.length && (!best || bh[0].distance < best.distance)) best = { kind: 'button', distance: bh[0].distance, point: bh[0].point };
   if (seaScreen.on || seaScreen.open > 0.1) {
     const sh = raycaster.intersectObject(seaScreen.panel, false);
     if (sh.length && (!best || sh[0].distance < best.distance)) {
@@ -3178,6 +3186,7 @@ canvas.addEventListener('pointerdown', (e) => {
     if (p) {
       seaScreen.lastInteract = performance.now();
       if (p.kind === 'button') { seaScreen.toggle(); return; }
+      if (p.kind === 'lounge') { lounge.toggle(); return; }
       if (p.kind === 'prev') { seaScreen.stepPic(-1); return; }
       if (p.kind === 'next') { seaScreen.stepPic(1); return; }
       return;                                   // looking at the story panel: a click must not ruffle the seabed
@@ -3190,6 +3199,7 @@ canvas.addEventListener('pointerdown', (e) => {
     seaScreen.lastInteract = performance.now();
     if (state.roam) seaScreen.consumeClick = true;       // handled here: don't grab pointer lock on the same click
     if (p.kind === 'button') { seaScreen.toggle(); seaScreen.setHover('button'); return; }
+    if (p.kind === 'lounge') { lounge.toggle(); seaScreen.setHover('lounge'); return; }
     if (p.kind === 'prev') { seaScreen.stepPic(-1); seaScreen.setHover('prev'); return; }
     if (p.kind === 'next') { seaScreen.stepPic(1); seaScreen.setHover('next'); return; }
     if (p.kind === 'article' || p.kind === 'gallery') { seaScreen.beginDrag(p.kind, e); return; }
@@ -3230,7 +3240,7 @@ canvas.addEventListener('wheel', (e) => {
   if (!seaScreen.on && seaScreen.target === 0) return;
   const locked = state.roam && document.pointerLockElement === canvas;
   const p = seaScreenPick(locked ? window.innerWidth * 0.5 : e.clientX, locked ? window.innerHeight * 0.5 : e.clientY);
-  if (!p || p.kind === 'prev' || p.kind === 'next' || p.kind === 'button') return;
+  if (!p || p.kind === 'prev' || p.kind === 'next' || p.kind === 'button' || p.kind === 'lounge') return;
   const mult = e.deltaMode === 1 ? 38 : (e.deltaMode === 2 ? 520 : 1.35);
   seaScreen.scrollBy(e.deltaY * mult);
   e.preventDefault();
@@ -3875,6 +3885,7 @@ function setGait(c, mode, fade = 0.2) {
 
 function updateCouple(dt, elapsed) {
   if (!couple.ready) return;
+  if (lounge.on) { lounge.updateCouple(dt, elapsed); return; }
   let moving = 0;
   if (state.roam) {
     // the couple IS the player: their feet follow roam.pos; they turn to face the direction they are walking
@@ -3921,7 +3932,8 @@ function updateCouple(dt, elapsed) {
     let dyaw = (couple.yaw + lookNow) - c.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
     c.yaw += dyaw * (1 - Math.exp(-dt * c.turnRate));
     c.root.position.set(c.px, c.py - c.minY, c.pz);
-    c.root.rotation.y = c.yaw + Math.PI;
+    c.root.rotation.order = 'YXZ';
+    c.root.rotation.set(0, c.yaw + Math.PI, 0);
     c.shadow.position.set(c.px, gy + 0.035, c.pz);
     c.shadow.rotation.y = c.yaw;
 
@@ -3934,7 +3946,7 @@ function updateCouple(dt, elapsed) {
       c.gaitDelay -= dt;
       if (c.gaitDelay <= 0) setGait(c, c.wantMode, 0.2);
     }
-    if (c.mat) c.mat.emissiveIntensity = 0.30 * (1 - Math.min(1, Math.max(0, skyU.uNight.value || 0)));   // no glow at night
+    if (c.mat) { const nf = Math.min(1, Math.max(0, skyU.uNight.value || 0)); c.mat.emissiveIntensity = 0.30 * (1 - nf) + 0.06 * nf; }   // soft fill so faces read in full moonlight
     const act = c.actions[c.mode];
     if (act) act.setEffectiveTimeScale(speeds[c.mode] || 1);
     for (const key of ['idle', 'walk', 'run']) {
@@ -3945,9 +3957,329 @@ function updateCouple(dt, elapsed) {
   }
 }
 
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE BEACH LOUNGE
+   Two premium inclined loungers on the beach clearing, facing the sea.
+   Tapping a lounger (or the little lantern post beside them) lays the couple
+   back onto the cushions — facing the sea — and frames them with a slow
+   beach-side camera. Tap again to stand up and let them resume their stroll.
+   ════════════════════════════════════════════════════════════════════════ */
+const lounge = (() => {
+  const TILT = 0.46;                                 // 26.4° incline: feet toward the sea, head toward the land
+  const COS_T = Math.cos(TILT), SIN_T = Math.sin(TILT);
+  const SEAT_TOP = 0.166;                            // plush cushion top in pad-local space
+  const BODY_LIFT = 0.175;                           // keeps the reclining chibi torso resting on the cushion
+  const PLANE_Y = 0.79;                              // pad-plane height at its centre
+  const yawChar = Math.atan2(-SEA_X, -SEA_Z);        // character yaw facing out to sea
+  const loungeYaw = Math.atan2(SEA_X, SEA_Z);        // mesh yaw for local +Z = seaward
+  const S = {
+    on: false, cam: 0, hover: false, labelK: 0, targets: [], chars: [],
+    fromPos: new THREE.Vector3(), fromTarget: new THREE.Vector3(),
+  };
+  const coast = (s, t) => [SEA_X * s + SEA_PX * t, SEA_Z * s + SEA_PZ * t];
+  const lrr = (g, x, y, w, h, r) => {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+    g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
+  };
+
+  /* ---------- premium materials ---------- */
+  const woodMat = new THREE.MeshLambertMaterial({ color: 0x6f4a2d, emissive: 0x160c05, emissiveIntensity: 0.3 });
+  const cushionMat = new THREE.MeshLambertMaterial({ color: 0xf0e6d2, emissive: 0x2a2318, emissiveIntensity: 0.24 });
+  const tealMat = new THREE.MeshLambertMaterial({ color: 0x1f6470, emissive: 0x0a2228, emissiveIntensity: 0.4 });
+  const brassMat = new THREE.MeshLambertMaterial({ color: 0xdcb45f, emissive: 0x4a3512, emissiveIntensity: 0.6 });
+
+  // plush capsule cushions: flattened & laid along Z
+  const padGeo = new THREE.CapsuleGeometry(0.56, 1.30, 6, 18);
+  padGeo.scale(0.98, 1.0, 0.30); padGeo.rotateX(Math.PI / 2);
+  const pillowGeo = new THREE.CapsuleGeometry(0.29, 0.30, 5, 14);
+  pillowGeo.scale(1.28, 1.0, 0.44); pillowGeo.rotateX(Math.PI / 2);
+
+  function makeLounger(s, t) {
+    const [x, z] = coast(s, t);
+    const gy = terrainHeight(x, z);
+    const root = new THREE.Group();
+    root.position.set(x, gy, z);
+    root.rotation.y = loungeYaw;
+    scene.add(root);
+
+    const pad = new THREE.Group();
+    pad.position.y = PLANE_Y; pad.rotation.x = TILT; root.add(pad);
+
+    // walnut shell rails + brass piping
+    for (const sx of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.22, 2.72), woodMat);
+      rail.position.set(sx * 0.665, -0.045, 0); pad.add(rail);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.02, 2.62), brassMat);
+      strip.position.set(sx * 0.665, 0.075, 0); pad.add(strip);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.065, 1.65), woodMat);
+      arm.position.set(sx * 0.685, 0.128, 0.12); pad.add(arm);
+      const armCap = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.082, 0.10), brassMat);
+      armCap.position.set(sx * 0.685, 0.128, 0.955); pad.add(armCap);
+      const armCap2 = armCap.clone(); armCap2.position.z = -0.715; pad.add(armCap2);
+    }
+    for (const sz of [-0.86, 0, 0.86]) {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.055, 0.09), woodMat);
+      slat.position.set(0, -0.17, sz); pad.add(slat);
+    }
+    const under = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.06, 2.46), woodMat);
+    under.position.set(0, -0.19, 0); pad.add(under);
+    const cushion = new THREE.Mesh(padGeo, cushionMat); pad.add(cushion);
+    // gold piping along the cushion shoulders
+    for (const sx of [-1, 1]) {
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.86, 6), brassMat);
+      pipe.rotation.x = Math.PI / 2; pipe.position.set(sx * 0.495, 0.095, 0.06); pad.add(pipe);
+    }
+    // soft teal head pillow
+    const pillow = new THREE.Mesh(pillowGeo, tealMat);
+    pillow.position.set(0, 0.262, -0.865); pillow.rotation.x = -0.10; pad.add(pillow);
+    const pillowBtn = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), brassMat);
+    pillowBtn.position.set(0, 0.395, -0.865); pillowBtn.scale.y = 0.45; pad.add(pillowBtn);
+    // brass crest finial on the landward end
+    const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), brassMat);
+    crest.position.set(0, 0.09, -1.39); crest.scale.set(1.4, 0.85, 0.55); pad.add(crest);
+
+    // legs: short at the foot (seaward) end, tall at the head end + brass shoes & stretcher
+    for (const sx of [-1, 1]) {
+      for (const sz of [0.95, -0.95]) {
+        const topY = PLANE_Y + (-0.155) * COS_T - sz * SIN_T;
+        const wz = -0.155 * SIN_T + sz * COS_T;
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.062, topY, 10), woodMat);
+        leg.position.set(sx * 0.585, topY / 2, wz); root.add(leg);
+        const shoe = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.074, 0.055, 12), brassMat);
+        shoe.position.set(sx * 0.585, 0.028, wz); root.add(shoe);
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.045, 10), brassMat);
+        collar.position.set(sx * 0.585, topY - 0.035, wz); root.add(collar);
+      }
+    }
+    const headZ = -0.155 * SIN_T - 0.95 * COS_T;
+    const stretch = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.18, 8), brassMat);
+    stretch.rotation.z = Math.PI / 2; stretch.position.set(0, 0.52, headZ); root.add(stretch);
+
+    // generous invisible tap volume over the cushion
+    const proxy = new THREE.Mesh(new THREE.BoxGeometry(1.44, 1.05, 2.6), new THREE.MeshBasicMaterial({ visible: false }));
+    proxy.position.set(0, 0.86, 0); root.add(proxy);
+    S.targets.push(proxy);
+
+    root.updateMatrixWorld(true);
+    const foot = pad.localToWorld(new THREE.Vector3(0, SEAT_TOP + BODY_LIFT, 0.84));
+    return { root, pad, foot, center: new THREE.Vector3(x, gy, z), gy };
+  }
+
+  const spots = [
+    { s: 41.0, t: -1.75 },   // FarmHand (left)
+    { s: 41.0, t: 1.35 },    // FlowerSeller (right)
+  ];
+  const loungers = spots.map((q) => makeLounger(q.s, q.t));
+  S.loungers = loungers;
+  const mid = coast(41.0, -0.2);
+  S.center = new THREE.Vector3(mid[0], 0, mid[1]);
+  S.groundY = terrainHeight(mid[0], mid[1]);
+  S.yawChar = yawChar;
+  S.tilt = -(Math.PI / 2 - TILT);
+
+  /* ---------- little butler post with lantern & floating label ---------- */
+  const [px, pz] = coast(39.7, -3.85);
+  const pgy = terrainHeight(px, pz);
+  const postG = new THREE.Group();
+  postG.position.set(px, pgy, pz); scene.add(postG);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.44, 0.16, 10), new THREE.MeshLambertMaterial({ color: 0x55636f, emissive: 0x0e171f, emissiveIntensity: 0.4 }));
+  base.position.y = 0.08; postG.add(base); S.targets.push(base);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.085, 1.62, 10), woodMat);
+  pole.position.y = 0.96; postG.add(pole); S.targets.push(pole);
+  const collarTop = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.07, 10), brassMat);
+  collarTop.position.y = 1.78; postG.add(collarTop);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.025, 6, 24), brassMat);
+  ring.position.y = 2.02; postG.add(ring); S.targets.push(ring);
+  const orbMat = new THREE.MeshBasicMaterial({ color: 0xffd58a, toneMapped: false, fog: false });
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), orbMat);
+  orb.position.y = 2.02; postG.add(orb); S.targets.push(orb);
+  S.orb = orb; S.orbMat = orbMat;
+
+  // floating 3D label (sprite) above the lantern post
+  const labelC = document.createElement('canvas'); labelC.width = 768; labelC.height = 192;
+  const lg = labelC.getContext('2d');
+  const labelTex = new THREE.CanvasTexture(labelC); labelTex.colorSpace = THREE.SRGBColorSpace; labelTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const labelMat = new THREE.SpriteMaterial({ map: labelTex, transparent: true, depthWrite: false, depthTest: true, toneMapped: false, fog: false });
+  const label = new THREE.Sprite(labelMat);
+  S.labelY = pgy + 3.02;
+  label.position.set(px, S.labelY, pz); label.scale.set(3.3, 0.825, 1); label.renderOrder = 4;
+  scene.add(label); S.targets.push(label); S.label = label;
+
+  function drawLabel() {
+    const g = lg; g.clearRect(0, 0, 768, 192);
+    const hot = S.hover;
+    g.save();
+    lrr(g, 12, 20, 744, 152, 76);
+    const gr = g.createLinearGradient(0, 20, 0, 172);
+    if (S.on) { gr.addColorStop(0, hot ? 'rgba(20,52,58,0.97)' : 'rgba(10,34,42,0.94)'); gr.addColorStop(1, hot ? 'rgba(10,36,46,0.97)' : 'rgba(6,22,30,0.94)'); }
+    else { gr.addColorStop(0, hot ? 'rgba(52,38,20,0.97)' : 'rgba(28,25,22,0.94)'); gr.addColorStop(1, hot ? 'rgba(30,24,16,0.97)' : 'rgba(12,20,26,0.94)'); }
+    g.fillStyle = gr; g.fill();
+    g.lineWidth = hot ? 5 : 3.5;
+    g.strokeStyle = S.on ? (hot ? '#d9fcff' : '#9fe3ea') : (hot ? '#fff0cc' : '#edc683');
+    g.shadowColor = S.on ? 'rgba(140,230,240,0.8)' : 'rgba(255,212,140,0.8)'; g.shadowBlur = hot ? 24 : 12;
+    g.stroke(); g.shadowBlur = 0;
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.font = '600 52px Georgia, "Times New Roman", serif';
+    g.fillStyle = S.on ? '#dffbff' : '#ffebbf';
+    g.fillText(S.on ? '✦  Back to the stroll' : '✦  Rest by the sea', 384, 95);
+    g.font = '500 23px "Segoe UI", system-ui, sans-serif';
+    g.fillStyle = S.on ? 'rgba(185,235,242,0.86)' : 'rgba(238,220,190,0.86)';
+    g.fillText(S.on ? 'tap a lounger to get up' : 'tap a lounger · lay facing the sea', 384, 139);
+    g.restore();
+    labelTex.needsUpdate = true;
+  }
+  drawLabel();
+
+  /* ---------- state ---------- */
+  S.setHover = (hot) => {
+    hot = !!hot;
+    if (hot === S.hover) return;
+    S.hover = hot;
+    drawLabel();
+  };
+
+  function nearestPathT(x, z) {
+    let best = 0, bestD = 1e9;
+    for (let tt = 0; tt < 80; tt += 0.25) {
+      const q = couplePath(tt); const d = (q.x - x) ** 2 + (q.z - z) ** 2;
+      if (d < bestD) { bestD = d; best = tt; }
+    }
+    return best;
+  }
+
+  S.setOn = () => {
+    if (S.on) return;
+    // remember the current camera pose so the move to the beach is one smooth glide
+    S.fromPos.copy(camera.position);
+    if (state.roam) {
+      const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+      S.fromTarget.copy(camera.position).addScaledVector(dir, 9.0);
+      exitRoam();                                  // leave Roam (releases pointer lock & resets HUD)
+    } else {
+      S.fromTarget.copy(camTarget);
+    }
+    S.on = true; S.cam = 0;
+    couple.pos.set(S.center.x, 0, S.center.z);
+    couple.yaw = S.yawChar;
+    for (const c of couple.chars) { c.root.rotation.order = 'YXZ'; }
+    postG.visible = false; label.visible = false; S.hover = false;
+    drawLabel(); seaScreen.paintHoverDom();
+  };
+
+  function resetCharsToFormation() {
+    const fx = -Math.sin(couple.yaw), fz = -Math.cos(couple.yaw), rx = Math.cos(couple.yaw), rz = -Math.sin(couple.yaw);
+    for (const c of couple.chars) {
+      const back = c.lead - (c.trail > 0 ? c.trail : 0) * 0.3;
+      c.px = couple.pos.x + rx * c.side + fx * back;
+      c.pz = couple.pos.z + rz * c.side + fz * back;
+      c.py = terrainHeight(c.px, c.pz);
+      c.yaw = couple.yaw + (c.look || 0) * 0.4;
+      c.trailSm = c.trail > 0 ? 0.35 : 0;
+      c.root.rotation.order = 'YXZ';
+      c.root.rotation.set(0, c.yaw + Math.PI, 0);
+      c.root.position.set(c.px, c.py - c.minY, c.pz);
+      c.shadow.position.set(c.px, c.py + 0.035, c.pz);
+      c.shadow.rotation.y = c.yaw;
+    }
+  }
+
+  S.setOff = () => {
+    if (!S.on) return;
+    S.on = false; S.cam = 0;
+    postG.visible = true; label.visible = true;
+    // resume the looping stroll from the path point nearest the beach
+    const best = nearestPathT(S.center.x, S.center.z);
+    const q = couplePath(best);
+    couple.autoT = best; couple.pos.set(q.x, 0, q.z); couple.yaw = q.yaw;
+    resetCharsToFormation();
+    drawLabel(); seaScreen.paintHoverDom();
+  };
+
+  S.cancelForRoam = () => {
+    if (!S.on) return;
+    S.on = false; S.cam = 0;
+    postG.visible = true; label.visible = true;
+    for (const c of couple.chars) {
+      c.root.rotation.order = 'YXZ';
+      c.root.rotation.set(0, couple.yaw + Math.PI, 0);
+    }
+    drawLabel(); seaScreen.paintHoverDom();
+  };
+
+  S.toggle = (force) => {
+    const next = force === undefined ? !S.on : !!force;
+    if (next === S.on) return;
+    if (next) S.setOn(); else S.setOff();
+  };
+
+  /* ---------- reclining couple ---------- */
+  S.updateCouple = (dt, elapsed) => {
+    couple.pos.set(S.center.x, 0, S.center.z);
+    couple.yaw = S.yawChar;
+    const night = Math.min(1, Math.max(0, skyU.uNight.value || 0));
+    for (let i = 0; i < couple.chars.length; i++) {
+      const c = couple.chars[i];
+      const L = loungers[Math.min(i, loungers.length - 1)];
+      const k = 1 - Math.exp(-dt * 3.6);
+      // ease feet → foot of the lounger, then settle back along the 26° cushion
+      c.root.rotation.order = 'YXZ';
+      c.root.position.lerp(L.foot, k);
+      c.root.rotation.x += (S.tilt - c.root.rotation.x) * k;
+      let dy = (S.yawChar + Math.PI) - c.root.rotation.y;
+      dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      c.root.rotation.y += dy * k;
+      c.root.rotation.z = 0;
+      c.px = L.foot.x; c.pz = L.foot.z; c.py = L.gy; c.yaw = S.yawChar;
+      c.shadow.position.set(L.center.x, L.gy + 0.035, L.center.z);
+      c.shadow.rotation.y = S.yawChar;
+      // calm, slow breathing idle pose
+      c.wantMode = 'idle'; c.gaitDelay = 0;
+      if (c.mode !== 'idle') setGait(c, 'idle', 0.28);
+      const act = c.actions.idle;
+      if (act) act.setEffectiveTimeScale(0.28);
+      if (c.mat) c.mat.emissiveIntensity = 0.30 * (1 - night) + 0.06 * night;
+      for (const key of ['walk', 'run']) {
+        const a = c.actions[key];
+        if (a && a !== act && a.isRunning() && a.getEffectiveWeight() < 0.003) a.stop();
+      }
+      c.mixer.update(dt);
+    }
+  };
+
+  /* ---------- slow beach camera ---------- */
+  const _lp = new THREE.Vector3(), _lt = new THREE.Vector3();
+  S.camPose = (t, outPos, outTgt) => {
+    const drift = Math.sin(t * 0.17) * 0.22;
+    const [cx, cz] = coast(39.95, -4.45 + drift * 0.35);
+    outPos.set(cx, terrainHeight(cx, cz) + 2.55 + Math.sin(t * 0.33) * 0.055, cz);
+    const [tx, tz] = coast(41.5, -0.2 + drift * 0.12);
+    outTgt.set(tx, S.groundY + 0.92 + Math.sin(t * 0.21) * 0.04, tz);
+  };
+
+  S.update = (dt, t) => {
+    if (S.on) {
+      S.cam += (1 - S.cam) * (1 - Math.exp(-dt * 2.55));
+      if (S.cam > 0.996) S.cam = 1;
+    }
+    S.orb.scale.setScalar(1 + 0.07 * Math.sin(t * 2.2));
+    S.labelK += ((S.hover ? 1 : 0) - S.labelK) * (1 - Math.exp(-dt * 12));
+    const lk = 1 + 0.055 * S.labelK;
+    S.label.scale.set(3.3 * lk, 0.825 * lk, 1);
+    S.label.position.y = S.labelY + Math.sin(t * 1.4) * 0.045 + 0.05 * S.labelK;
+  };
+
+  return S;
+})();
+function updateLounge(dt, t) { lounge.update(dt, t); }
+
 const camTarget = new THREE.Vector3(0, 0.9, 0);
 let orbitT = QNUM('orbit', 0);
 const _v = new THREE.Vector3();
+const _loungePos = new THREE.Vector3(), _loungeTgt = new THREE.Vector3();
 
 function orbitDesired(t, outPos, outTarget) {
   const ang = 0.65 + t * 0.042 + Math.sin(t * 0.05) * 0.35;
@@ -4000,6 +4332,15 @@ function updateCamera(dt) {
     const cyy = Math.max(pivotY - ly * dist, cg + 0.55);  // never sink into the meadow, just tilt the view up instead
     camera.position.set(cx, cyy, cz);
     camera.lookAt(cx + lx * dist, cyy + ly * dist, cz + lz * dist);
+  } else if (lounge.cam > 0.0005) {
+    // slow beach-side framing while the couple reclines on the loungers, facing the sea
+    orbitT += dt;
+    orbitDesired(orbitT, _v, camTarget2);              // keep the free-orbit clock alive for the way back
+    lounge.camPose(elapsed, _loungePos, _loungeTgt);
+    const e = window.__snapCam ? 1 : ss(0, 1, lounge.cam);
+    camera.position.lerpVectors(lounge.fromPos, _loungePos, e);
+    camTarget.lerpVectors(lounge.fromTarget, _loungeTgt, e);
+    camera.lookAt(camTarget);
   } else {
     orbitT += dt;
     orbitDesired(orbitT, _v, camTarget2);
@@ -4080,7 +4421,7 @@ function updateEnvironment(elapsed) {
   moonLight.target.position.copy(_focus);
   moonLight.target.updateMatrixWorld();
   moonLight.color.copy(MOON_COLOR);
-  moonLight.intensity = SKY.moonI * nightF * 1.7;
+  moonLight.intensity = SKY.moonI * nightF * 1.85;
   hemi.color.copy(SKY.hemiSky);
   hemi.groundColor.copy(SKY.hemiGround);
   hemi.intensity = SKY.hemiI;
@@ -4250,9 +4591,9 @@ function updateEnvironment(elapsed) {
   weather.flies.pts.visible = weather.flies.uniforms.uAlpha.value > 0.012;
 
   // — bloom & sky dome follow camera —
-  const bloomAmt = state.bloomScale * (0.17 + 0.25 * nightF + 0.10 * twilight);   // gentle HDR glow even in daylight
+  const bloomAmt = state.bloomScale * (0.17 + 0.31 * nightF + 0.10 * twilight);   // gentle HDR glow even in daylight, plus silvery moon-glow at night
   bloom.strength = bloomAmt;
-  bloom.threshold = 0.80 - 0.30 * nightF;
+  bloom.threshold = 0.80 - 0.34 * nightF;
   // in broad daylight the bloom is ~invisible (strength 0.09) — skip the pass entirely and save the fill cost
   bloom.enabled = bloomAmt > 0.115 && !liteMode;
   skyDome.position.copy(camera.position);
@@ -4366,6 +4707,7 @@ function frame(now) {
     if (!state.scrubSeason) state.yearPhase = ((state.yearPhase + dt * (state.speed / state.DAY_SECONDS)) % 4 + 4) % 4;
   }
 
+  updateLounge(dt, elapsed);
   updateCamera(dt);
   updateCouple(dt, elapsed);
   Object.assign(envInfo, updateEnvironment(elapsed));
@@ -4483,7 +4825,7 @@ async function boot() {
 window.__garden = {
   ready: false,
   state, U, errors, loadedInfo, weather, skyU, SKY, SEASON,
-  camera, scene, renderer, bloom, composer, terrainHeight, orbit: () => orbitT, couple, roam, forest, seaScreen,
+  camera, scene, renderer, bloom, composer, terrainHeight, orbit: () => orbitT, couple, roam, forest, seaScreen, lounge,
   get fps() { return fps; }, get env() { return { ...envInfo, w: [...envInfo.w] }; },
   get roamPos() { return roam.pos.toArray(); },
   // deterministic single-frame step for automated visual tests (independent of requestAnimationFrame pacing)
@@ -4494,6 +4836,7 @@ window.__garden = {
       if (!state.scrubTime) state.timeOfDay = ((state.timeOfDay + dt * dayHoursPerSec) % 24 + 24) % 24;
       if (!state.scrubSeason) state.yearPhase = ((state.yearPhase + dt * (state.speed / state.DAY_SECONDS)) % 4 + 4) % 4;
     }
+    updateLounge(dt, elapsed);
     updateCamera(dt);
     updateCouple(dt, elapsed);
     Object.assign(envInfo, updateEnvironment(elapsed));
