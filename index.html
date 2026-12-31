@@ -127,6 +127,21 @@
   }
 
   /* ————— in-map interaction tip + Roam reticle ————— */
+  /* ————— sound toggle ————— */
+  #soundBtn {
+    position: fixed; z-index: 9; right: 18px; bottom: 18px; width: 40px; height: 40px; padding: 0;
+    display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: #fff6f1;
+    background: rgba(18, 16, 30, .55); border: 1px solid rgba(255, 255, 255, .22);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, .35); transition: background .2s ease, opacity .2s ease, transform .2s ease;
+  }
+  #soundBtn:hover, #soundBtn:focus-visible { background: rgba(60, 40, 70, .82); transform: translateY(-1px); }
+  #soundBtn svg { width: 20px; height: 20px; fill: currentColor; pointer-events: none; }
+  #soundBtn svg.off { display: none; }
+  #soundBtn.muted { opacity: .62; }
+  #soundBtn.muted svg.on { display: none; }
+  #soundBtn.muted svg.off { display: block; }
+
   /* ————— couple action bar ————— */
   #actBar {
     position: fixed; z-index: 8; bottom: 82px; left: 50%; transform: translateX(-50%);
@@ -281,6 +296,10 @@
   </div>
 </div>
 
+<button id="soundBtn" type="button" title="Sound on — click or press M to mute" aria-label="Toggle sound" aria-pressed="true">
+  <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm11.5-.7v7.4a4 4 0 0 0 0-7.4zm0-3.6v2.1a6.8 6.8 0 0 1 0 10.4v2.1a9 9 0 0 0 0-14.6z"/></svg>
+  <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm11.2.3-1.4 1.4 1.8 1.8-1.8 1.8 1.4 1.4 1.8-1.8 1.8 1.8 1.4-1.4-1.8-1.8 1.8-1.8-1.4-1.4-1.8 1.8z"/></svg>
+</button>
 <div id="actBar" hidden role="group" aria-label="Character actions">
   <button class="act" data-act="hug" type="button" aria-keyshortcuts="H" title="Hug (H)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21C9 18 1 13 1 7.5A5.8 5.8 0 0 1 12 5a5.8 5.8 0 0 1 11 2.5C23 13 15 18 12 21Z"/></svg><span>Hug</span><kbd aria-hidden="true">H</kbd></button>
   <button class="act" data-act="kiss" type="button" aria-keyshortcuts="K" title="Kiss (K)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15c-2.1 0-4.7-1.3-5.5-2.8-.3-.5 0-1.1.6-1.1.9 0 3 .6 4.9 2 1.9-1.4 4-2 4.9-2 .6 0 .9.6.6 1.1C16.7 13.7 14.1 15 12 15z"/><path d="M12 13.2c-2 0-4.1-.6-5.1-1.9.9-.9 1.9-1.4 2.9-1.4.8 0 1.6.3 2.2.9.6-.6 1.4-.9 2.2-.9 1 0 2 .5 2.9 1.4-1 1.3-3.1 1.9-5.1 1.9z" opacity=".82"/></svg><span>Kiss</span><kbd aria-hidden="true">K</kbd></button>
@@ -2042,6 +2061,8 @@ const seaScreen = (() => {
 let _seaReadingPrev = false;
 function updateSeaScreen(dt, t) {
   seaScreen.update(dt, t);
+  fireworks.update(dt, t);
+  sound.update(dt);
   // when the story screen unfolds, step the internal resolution up right away for crisp text on weak GPUs
   if (seaScreen.on !== _seaReadingPrev) {
     if (seaScreen.on && !LOCK_RS && renderScale < 0.8) {
@@ -3343,6 +3364,7 @@ window.addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
     if (e.code === 'KeyR' || e.code === 'KeyF') { /* allow shortcuts below */ } else return;
   }
+  if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!e.repeat) sound.toggle(); e.preventDefault(); return; }
   if (act.key(e)) return;
   if (act.active && e.repeat && !keys.has(e.code)) return;
   if (seaScreenKey(e)) return;
@@ -3408,7 +3430,368 @@ const tap = (() => {
     if (!b || b.disabled) return;
     play(b.id === 'fsBtn' ? 0.88 : 1.0, 1);
   }, true);
-  return { play };
+  function setVolume(v) { ensure(); if (master) master.gain.value = 0.55 * clamp(v, 0, 1); }
+  return { play, ctx: ensure, setVolume };
+})();
+
+/* ════════════════════════════════════════════════════════════════════════
+   AMBIENCE, MUSIC & FIREWORKS SFX
+   All recordings are CC0 / public domain, hotlinked from their publishers:
+   • SFXMint (sfxmint.com, CC0 1.0, CORS enabled, hotlinking welcome):
+     forest birds & leaves, summer-night crickets, gentle surf,
+     firework launches and shell bursts
+   • “Heavenly Loop” by isaiah658 (OpenGameArt, CC0) — soft ambient music loop
+   Everything waits for the first click / key / touch (browser autoplay rules), sits at a low
+   volume under the garden, follows the time of day and how close you are to the sea, and can
+   be muted with the speaker button or M.
+   ════════════════════════════════════════════════════════════════════════ */
+const sound = (() => {
+  const AMB = [
+    { id: 'forest', url: 'https://sfxmint.com/dl/ambience-forest-50.mp3', gain: .26 },
+    { id: 'night', url: 'https://sfxmint.com/dl/night-ambience-02.mp3', gain: .17 },
+    { id: 'ocean', url: 'https://sfxmint.com/dl/ambience-ocean-11.mp3', gain: .32 },
+  ];
+  const MUSIC_URL = 'https://opengameart.org/sites/default/files/Heavenly%20Loop_0.ogg';
+  const MUSIC_GAIN = .15;
+  const SFX = {
+    launch: 'https://sfxmint.com/dl/fireworks-08.mp3',
+    burst1: 'https://sfxmint.com/dl/fireworks-01.mp3',
+    burst2: 'https://sfxmint.com/dl/fireworks-02.mp3',
+    burst3: 'https://sfxmint.com/dl/fireworks-04.mp3',
+  };
+  const btn = $('soundBtn');
+  let ctx = null, bus = null, started = false, loading = false;
+  let muted = false;
+  try { muted = localStorage.getItem('floralia_muted') === '1'; } catch (e) {}
+  const layers = {};          // id -> { gain, want, buf }
+  const buffers = {};         // sfx name -> AudioBuffer
+  let music = null, musicWanted = false, musicCur = 0, musicErr = null, musicPlaying = false;
+  const state = { layers: {}, sfx: {}, music: 'idle', plays: 0 };
+
+  function applyMute() {
+    if (tap.setVolume) tap.setVolume(muted ? 0 : 1);
+    if (btn) {
+      btn.classList.toggle('muted', muted);
+      btn.setAttribute('aria-pressed', String(!muted));
+      btn.title = muted ? 'Sound off — click or press M to turn on' : 'Sound on — click or press M to mute';
+    }
+  }
+  function unlock() {
+    if (started) { if (ctx && ctx.state === 'suspended') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } return; }
+    ctx = tap.ctx ? tap.ctx() : null;
+    if (!ctx) return;
+    try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    try { bus = ctx.createGain(); bus.gain.value = 1; bus.connect(ctx.destination); } catch (e) { bus = null; }
+    started = true;
+    loadAll();
+  }
+  async function decode(url) {
+    const res = await fetch(url, { mode: 'cors' });
+    if (!res.ok) throw new Error('http ' + res.status);
+    const ab = await res.arrayBuffer();
+    return await new Promise((resolve, reject) => { try { ctx.decodeAudioData(ab, resolve, reject); } catch (e) { reject(e); } });
+  }
+  async function loadLayer(L) {
+    try {
+      const buf = await decode(L.url);
+      if (!started || !ctx) return;
+      const gain = ctx.createGain(); gain.gain.value = 0; gain.connect(bus || ctx.destination);
+      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(gain); src.start();
+      layers[L.id] = { gain, want: -1, buf, ok: true };
+      state.layers[L.id] = +buf.duration.toFixed(1);
+    } catch (e) { state.layers[L.id] = 'err'; }
+  }
+  function loadAll() {
+    if (loading) return; loading = true;
+    for (const L of AMB) loadLayer(L);
+    for (const k in SFX) decode(SFX[k]).then(buf => { buffers[k] = buf; state.sfx[k] = +buf.duration.toFixed(1); }).catch(() => { state.sfx[k] = 'err'; });
+    // HTMLAudioElement for the CC0 music loop (OpenGameArt does not send CORS headers)
+    if (!music) {
+      try {
+        music = new Audio(MUSIC_URL); music.loop = true; music.preload = 'auto'; music.volume = 0;
+        music.addEventListener('playing', () => { musicPlaying = true; state.music = 'playing'; });
+        music.addEventListener('error', () => { musicErr = (music.error && music.error.code) || 'error'; state.music = 'error'; });
+      } catch (e) { music = null; musicErr = 'ctor'; }
+    }
+    if (music) {
+      musicWanted = true;
+      try {
+        const p = music.play();
+        if (p && p.catch) p.catch((e) => { musicErr = e.name || 'rejected'; state.music = 'blocked'; });
+        else state.music = 'starting';
+      } catch (e) { musicErr = 'play'; state.music = 'error'; }
+    }
+  }
+  function play(name, vol = 1, rate = 1, delay = 0) {
+    if (muted || !ctx || !bus) return;
+    const buf = buffers[name]; if (!buf) return;
+    try {
+      const src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = clamp(rate, .5, 2);
+      const g = ctx.createGain(); g.gain.value = vol;
+      src.connect(g); g.connect(bus);
+      src.start(ctx.currentTime + Math.max(0, delay));
+      state.plays++;
+    } catch (e) {}
+  }
+  function toggle() { muted = !muted; try { localStorage.setItem('floralia_muted', muted ? '1' : '0'); } catch (e) {} applyMute(); if (!muted) unlock(); }
+  function update(dt) {
+    if (!started || !ctx) return;
+    const night = clamp(skyU && skyU.uNight ? (skyU.uNight.value || 0) : 0, 0, 1);
+    const sCam = seaCoord(camera.position.x, camera.position.z);
+    const surf = ss(16, 38, sCam);
+    const on = seaScreen.on ? 1 : 0;
+    for (const L of AMB) {
+      const l = layers[L.id]; if (!l) continue;
+      let want = 0;
+      if (!muted) {
+        if (L.id === 'forest') want = L.gain * (1 - night) * (1 - .45 * surf);
+        else if (L.id === 'night') want = L.gain * night * (1 - .2 * surf);
+        else want = L.gain * (.12 + .88 * surf + .25 * on) * (1 - .12 * night);
+      }
+      if (Math.abs(want - l.want) > .004) { l.want = want; try { l.gain.gain.setTargetAtTime(want, ctx.currentTime, .9); } catch (e) {} }
+    }
+    // music volume (HTMLAudioElement): low, fades with mute and eases down a touch while fireworks play
+    const mt = muted ? 0 : MUSIC_GAIN * (seaScreen.on ? .82 : 1);
+    musicCur += (mt - musicCur) * Math.min(1, dt * 1.6);
+    if (music) {
+      try { music.volume = clamp(musicCur, 0, 1); } catch (e) {}
+      if (musicWanted && !muted && music.paused && !musicErr) { const p = music.play(); if (p && p.catch) p.catch(() => {}); }
+      if (!musicErr && !musicPlaying && music.readyState >= 2 && !music.paused) { musicPlaying = true; state.music = 'playing'; }
+    }
+  }
+  if (btn) btn.addEventListener('click', toggle);
+  const gesture = () => { unlock(); };
+  for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, gesture, { capture: true, passive: true });
+  applyMute();
+  return { unlock, update, play, toggle,
+    get muted() { return muted; }, get started() { return started; },
+    state: () => ({ ...state, muted, started, musicCur: +musicCur.toFixed(3), ctx: ctx ? ctx.state : 'none', musicErr }) };
+})();
+
+/* ════════════════════════════════════════════════════════════════════════
+   FIREWORKS — launched over the sea whenever the big screen is open
+   A pooled additive particle system: rockets climb from the horizon trailing
+   sparks, then burst into peonies, rings, willows, crackles and the odd heart
+   over the water on either side of (and above) the New Year screen.
+   ════════════════════════════════════════════════════════════════════════ */
+const fireworks = (() => {
+  const MAX = 3600;
+  const pos = new Float32Array(MAX * 3), col = new Float32Array(MAX * 3), siz = new Float32Array(MAX);
+  const vx = new Float32Array(MAX), vy = new Float32Array(MAX), vz = new Float32Array(MAX);
+  const life = new Float32Array(MAX), ml = new Float32Array(MAX), drag = new Float32Array(MAX), grav = new Float32Array(MAX);
+  const bs = new Float32Array(MAX), br = new Float32Array(MAX), bg = new Float32Array(MAX), bb = new Float32Array(MAX);
+  const tw = new Float32Array(MAX), ph = new Float32Array(MAX), age = new Float32Array(MAX);
+  const geo = new THREE.BufferGeometry();
+  const aPos = new THREE.BufferAttribute(pos, 3), aCol = new THREE.BufferAttribute(col, 3), aSize = new THREE.BufferAttribute(siz, 1);
+  aPos.setUsage(THREE.DynamicDrawUsage); aCol.setUsage(THREE.DynamicDrawUsage); aSize.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('position', aPos); geo.setAttribute('aColor', aCol); geo.setAttribute('aSize', aSize);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uScale: pPix },
+    vertexShader: 'attribute vec3 aColor; attribute float aSize; uniform float uScale; varying vec3 vColor; void main(){ vColor = aColor; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = max(1.0, aSize * uScale / max(1.0, -mv.z)); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'varying vec3 vColor; void main(){ vec2 p = gl_PointCoord - 0.5; float d = length(p); if (d > 0.5) discard; float a = smoothstep(0.5, 0.03, d); gl_FragColor = vec4(vColor * a * a, 1.0); }',
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false; pts.renderOrder = 8; pts.visible = false; scene.add(pts);
+  let head = 0;
+
+  // soft radial flash sprite shown at each burst
+  const flashCv = document.createElement('canvas'); flashCv.width = flashCv.height = 128;
+  (() => { const g = flashCv.getContext('2d'); const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.28, 'rgba(255,255,255,.55)'); gr.addColorStop(.62, 'rgba(255,255,255,.14)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); })();
+  const flashTex = new THREE.CanvasTexture(flashCv); flashTex.colorSpace = THREE.SRGBColorSpace;
+  const glows = [];
+  for (let i = 0; i < 5; i++) {
+    const m = new THREE.SpriteMaterial({ map: flashTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false, opacity: 0 });
+    const s = new THREE.Sprite(m); s.visible = false; s.renderOrder = 7; scene.add(s);
+    glows.push({ s, t: 0, dur: .4, size: 26, c: new THREE.Color(), live: false });
+  }
+  let glowIdx = 0;
+
+  // the fireworks are composed for the straight-on beach view: azimuth/elevation around the lounge camera
+  const S0 = 29.0, T0 = -0.2, Y0 = 3.2;
+  function skyPoint(dist, az, el, out) {
+    const s = S0 + dist * Math.cos(el) * Math.cos(az), t = T0 + dist * Math.cos(el) * Math.sin(az);
+    return out.set(SEA_X * s + SEA_PX * t, Y0 + dist * Math.sin(el), SEA_Z * s + SEA_PZ * t);
+  }
+  const HUES = [
+    [2.6, .62, 1.3], [2.9, 1.55, .5], [.55, 2.2, 2.6], [.65, 2.5, 1.25],
+    [1.5, .75, 2.9], [2.9, .5, .45], [2.5, 2.4, 2.5], [2.9, 1.05, .35],
+  ];
+  const pick = (a) => a[(Math.random() * a.length) | 0];
+  const pv = new THREE.Vector3(), pv2 = new THREE.Vector3();
+
+  function spawn(x, y, z, dx, dy, dz, spd, lf, size, r, g, b, dr, gr, twn) {
+    const i = head; head = (head + 1) % MAX;
+    pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+    vx[i] = dx * spd; vy[i] = dy * spd; vz[i] = dz * spd;
+    life[i] = ml[i] = lf; drag[i] = dr; grav[i] = gr;
+    bs[i] = size; br[i] = r * boost; bg[i] = g * boost; bb[i] = b * boost; tw[i] = twn; ph[i] = Math.random() * Math.PI * 2; age[i] = 0;
+    siz[i] = size; col[i * 3] = r * boost; col[i * 3 + 1] = g * boost; col[i * 3 + 2] = b * boost;
+  }
+  function randDir(out) {
+    const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u);
+    return out.set(r * Math.cos(a), u, r * Math.sin(a));
+  }
+  function flash(p, r, g, b, size) {
+    const gl = glows[glowIdx++ % glows.length];
+    gl.live = true; gl.t = 0; gl.dur = .42; gl.size = size * .72; gl.c.setRGB(r * .4, g * .4, b * .4);
+    gl.s.position.copy(p); gl.s.material.color.copy(gl.c); gl.s.material.opacity = .95; gl.s.scale.setScalar(size * .5); gl.s.visible = true;
+  }
+
+  const stats = { launches: 0, bursts: 0, alive: 0 };
+  function burst(rk) {
+    const p = rk.b, hue = rk.hue, kind = rk.kind, d = pv, o = pv2, sc = rk.sc || 1;
+    let snd = 'burst1';
+    if (kind === 'peony') {
+      for (let i = 0; i < 170; i++) { randDir(d); const sp = (15 + Math.random() * 5.5) * sc; const f = .8 + Math.random() * .45;
+        spawn(p.x, p.y, p.z, d.x, d.y, d.z, sp, 1.45 + Math.random() * .85, 2.3 + Math.random() * .8, hue[0] * f, hue[1] * f, hue[2] * f, 1.3, 4.0, Math.random() < .25 ? 17 + Math.random() * 9 : 0); }
+      flash(p, hue[0], hue[1], hue[2], 24);
+    } else if (kind === 'chrys') {
+      snd = 'burst2';
+      for (let i = 0; i < 200; i++) { randDir(d); const sp = (14 + Math.random() * 7.5) * sc; const core = i < 60; const f = .8 + Math.random() * .4;
+        const c = core ? [2.6, 2.5, 2.4] : hue;
+        spawn(p.x, p.y, p.z, d.x, d.y, d.z, sp, 1.7 + Math.random() * 1.0, 2.3 + Math.random() * .7, c[0] * f, c[1] * f, c[2] * f, 1.55, 4.4, i % 3 === 0 ? 19 + Math.random() * 8 : 0); }
+      flash(p, hue[0], hue[1], hue[2], 26);
+    } else if (kind === 'ring') {
+      // a tilted ring: random orthonormal basis (u, v) around a random normal
+      randDir(d); const nx = d.x, ny = d.y, nz = d.z;
+      const deg = Math.abs(ny) + Math.abs(nz) < 1e-3;
+      const ux = deg ? 1 : 0, uy = deg ? 0 : -nz, uz = deg ? 0 : ny;
+      const ul = Math.hypot(ux, uy, uz) || 1; const u1x = ux / ul, u1y = uy / ul, u1z = uz / ul;
+      const v1x = ny * u1z - nz * u1y, v1y = nz * u1x - nx * u1z, v1z = nx * u1y - ny * u1x;
+      for (let i = 0; i < 115; i++) { const a = i / 115 * Math.PI * 2 + Math.random() * .06, sp = (16 + Math.random() * 3.5) * sc; const f = .85 + Math.random() * .35;
+        const dx = u1x * Math.cos(a) + v1x * Math.sin(a), dy = u1y * Math.cos(a) + v1y * Math.sin(a), dz = u1z * Math.cos(a) + v1z * Math.sin(a);
+        spawn(p.x, p.y, p.z, dx, dy, dz, sp, 1.8 + Math.random() * .6, 2.3 + Math.random() * .6, hue[0] * f, hue[1] * f, hue[2] * f, 1.5, 3.6, Math.random() < .3 ? 20 : 0); }
+      const c2 = pick(HUES);
+      for (let i = 0; i < 40; i++) { randDir(d); const sp = (4.5 + Math.random() * 3) * sc;
+        spawn(p.x, p.y, p.z, d.x, d.y, d.z, sp, 1.6 + Math.random() * .7, 1.8, c2[0], c2[1], c2[2], 1.4, 3.2, 16); }
+      flash(p, hue[0], hue[1], hue[2], 24);
+    } else if (kind === 'willow') {
+      snd = 'burst3';
+      const g = [2.8, 1.9, .75];
+      for (let i = 0; i < 160; i++) { randDir(d); const sp = (9 + Math.random() * 4.2) * sc; const f = .8 + Math.random() * .4;
+        spawn(p.x, p.y, p.z, d.x, d.y * 1.08, d.z, sp, 2.7 + Math.random() * .9, 2.1 + Math.random() * .5, g[0] * f, g[1] * f, g[2] * f, 1.75, 5.0, Math.random() < .4 ? 11 + Math.random() * 5 : 0); }
+      flash(p, g[0], g[1], g[2], 26);
+    } else if (kind === 'crackle') {
+      snd = 'burst3';
+      const c = [2.5, 2.4, 2.6];
+      for (let i = 0; i < 150; i++) { randDir(d); const sp = (13 + Math.random() * 6) * sc; const t = i % 5 < 3;
+        spawn(p.x, p.y, p.z, d.x, d.y, d.z, sp, t ? 2.3 + Math.random() * 1.1 : 1.4 + Math.random() * .5, t ? 2.5 : 2.2, c[0], c[1], c[2], 1.65, 3.4, t ? 26 + Math.random() * 14 : 0); }
+      flash(p, 2.3, 2.2, 2.4, 22);
+    } else {
+      // heart: a big bursting heart drawn in the plane that faces the beach
+      const K = .86;
+      const n = 170;
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2;
+        const hx = 16 * Math.pow(Math.sin(a), 3) * K, hy = (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * K;
+        const j = .55;
+        const ox = hx + (Math.random() - .5) * j * 2, oy = hy + (Math.random() - .5) * j * 2;
+        // heart plane: x = lateral (+t, viewer's right), y = up
+        const px = p.x + SEA_PX * ox, pz = p.z + SEA_PZ * ox, py = p.y + oy + 5.2;
+        // small outward drift from the heart's centre so the shape blooms open a touch
+        const l = Math.hypot(ox, oy) || 1, push = 1.2 + Math.random() * 2.2;
+        spawn(px, py, pz, SEA_PX * ox / l, oy / l, SEA_PZ * ox / l, push, 2.0 + Math.random() * .8, 2.1 + Math.random() * .6, 2.9, .55 + Math.random() * .15, 1.2, 1.9, 1.9, i % 4 === 0 ? 16 + Math.random() * 8 : 0);
+      }
+      flash(p, 2.8, .6, 1.3, 26);
+      snd = 'burst2';
+    }
+    stats.bursts++;
+    // sound reaches the beach a moment after the light (speed of sound at ~130 m)
+    sound.play(snd, .36 + Math.random() * .1, .92 + Math.random() * .16, .16 + Math.random() * .24);
+  }
+
+  const rockets = [];
+  const KINDS = ['peony', 'peony', 'chrys', 'ring', 'willow', 'willow', 'crackle', 'chrys', 'heart'];
+  function addRocket(delay) {
+    // Compose for the straight-on beach view: the screen fills the middle of the sky, so bursts are
+    // placed in the open windows around it — the tall right-hand sky, the strip left of the frame
+    // below the HUD, and a few smaller ones peeking above the top edge of the screen.
+    const zone = Math.random();
+    let az, el, sc = 1, dist;
+    if (zone < .46) {            // right-hand sky
+      az = .6 + (Math.random() - .5) * .08; el = .33 + (Math.random() - .46) * .25; dist = 112 + Math.random() * 42;
+    } else if (zone < .72) {     // left-hand gap, kept low so the HUD card does not cover it
+      az = -.59 + (Math.random() - .5) * .075; el = .12 + (Math.random() - .5) * .07; dist = 116 + Math.random() * 36;
+    } else {                     // small bursts above the top of the screen
+      az = (Math.random() - .5) * .66; el = .505 + (Math.random() - .5) * .012; sc = .56; dist = 104 + Math.random() * 28;
+    }
+    const b = skyPoint(dist, az, el, new THREE.Vector3());
+    const a = skyPoint(dist * .93, az + (Math.random() - .5) * .035, -.012, new THREE.Vector3());
+    a.y = Math.max(1.2, a.y);    // launch from just above the waves along the same bearing
+    const kinds = sc < 1 ? ['peony', 'chrys', 'ring', 'crackle', 'peony'] : KINDS;
+    const kind = pick(kinds), hue = pick(HUES);
+    rockets.push({ a, b, t: -Math.max(0, delay), dur: .95 + dist / 160 * .55, kind, hue, trail: 0, ph: Math.random() * 6.28, sc });
+    stats.launches++;
+    sound.play('launch', .17 + Math.random() * .06, .9 + Math.random() * .18, Math.max(0, delay));
+  }
+  let nextLaunch = .15, nextVolley = 7.5, simTime = 0, boost = 1;
+  function update(dt, t) {
+    simTime += dt;
+    // brighter HDR sparks in daylight so the bursts still read against a bright sky
+    const nightNow = clamp(skyU && skyU.uNight ? (skyU.uNight.value || 0) : 0, 0, 1);
+    boost = 1 + 1.35 * (1 - nightNow);
+    const openAmt = seaScreen.on ? clamp(seaScreen.open, 0, 1) : 0;
+    if (openAmt > .32) {
+      nextLaunch -= dt;
+      if (nextLaunch <= 0) { addRocket(0); nextLaunch = .7 + Math.random() * .95; }
+      nextVolley -= dt;
+      if (nextVolley <= 0) { for (let i = 0; i < 3; i++) addRocket(i * .25 + Math.random() * .08); nextVolley = 8 + Math.random() * 4; }
+    }
+    // rockets
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const r = rockets[i]; r.t += dt;
+      if (r.t < 0) continue;
+      const u = clamp(r.t / r.dur, 0, 1), e = 1 - (1 - u) * (1 - u);
+      const wob = Math.sin(r.t * 7.5 + r.ph) * .45 * (1 - u);
+      const x = r.a.x + (r.b.x - r.a.x) * e + SEA_PX * wob, z = r.a.z + (r.b.z - r.a.z) * e + SEA_PZ * wob;
+      const y = r.a.y + (r.b.y - r.a.y) * e;
+      r.trail -= dt;
+      if (r.trail <= 0) {
+        r.trail += .017;
+        spawn(x, y, z, (Math.random() - .5) * 1.2, -.4 - Math.random() * .8, (Math.random() - .5) * 1.2, 1 + Math.random(), .3 + Math.random() * .35, 1.1 + Math.random() * .6, 2.5, 1.5, .6, 2.4, 1.4, 0);
+      }
+      if (u >= 1) { burst(r); rockets.splice(i, 1); }
+    }
+    // sparks
+    let alive = 0;
+    for (let i = 0; i < MAX; i++) {
+      if (life[i] <= 0) continue;
+      life[i] -= dt;
+      if (life[i] <= 0) { siz[i] = 0; col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = 0; continue; }
+      alive++;
+      const d = Math.exp(-drag[i] * dt);
+      vx[i] *= d; vz[i] *= d; vy[i] = vy[i] * d - grav[i] * dt;
+      pos[i * 3] += vx[i] * dt; pos[i * 3 + 1] += vy[i] * dt; pos[i * 3 + 2] += vz[i] * dt;
+      age[i] += dt;
+      const f = life[i] / ml[i];
+      let b = Math.sqrt(f) * (1 + .9 * Math.max(0, (f - .93) / .07));
+      if (tw[i] > 0) b *= .52 + .48 * Math.sin(age[i] * tw[i] + ph[i]);
+      col[i * 3] = br[i] * b; col[i * 3 + 1] = bg[i] * b; col[i * 3 + 2] = bb[i] * b;
+      siz[i] = bs[i] * (.45 + .55 * f);
+    }
+    // burst flashes
+    for (const g of glows) {
+      if (!g.live) continue;
+      g.t += dt;
+      const f = g.t / g.dur;
+      if (f >= 1) { g.live = false; g.s.visible = false; g.s.material.opacity = 0; continue; }
+      const e = 1 - f;
+      g.s.scale.setScalar(g.size * (.55 + 1.5 * f));
+      g.s.material.opacity = e * e * .85;
+    }
+    stats.alive = alive;
+    const show = alive > 0 || rockets.length > 0 || glows.some(g => g.live);
+    if (show) {
+      pts.visible = alive > 0;
+      aPos.needsUpdate = true; aCol.needsUpdate = true; aSize.needsUpdate = true;
+    } else if (pts.visible) {
+      pts.visible = false;
+    }
+  }
+  return { update, get debug() { return { alive: stats.alive, rockets: rockets.length, launches: stats.launches, bursts: stats.bursts, visible: pts.visible }; } };
 })();
 
 
@@ -6996,7 +7379,7 @@ async function boot() {
 window.__garden = {
   ready: false,
   state, U, errors, loadedInfo, weather, skyU, SKY, SEASON,
-  camera, scene, renderer, bloom, composer, act, hug: act, terrainHeight, orbit: () => orbitT, couple, roam, forest, seaScreen, lounge, mp,
+  camera, scene, renderer, bloom, composer, act, hug: act, sound, fireworks, terrainHeight, orbit: () => orbitT, couple, roam, forest, seaScreen, lounge, mp,
   get fps() { return fps; }, get env() { return { ...envInfo, w: [...envInfo.w] }; },
   get roamPos() { return roam.pos.toArray(); },
   // deterministic single-frame step for automated visual tests (independent of requestAnimationFrame pacing)
