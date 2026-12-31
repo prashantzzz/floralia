@@ -148,6 +148,10 @@
   #actBar button[data-act="fight"] svg { fill: #ffd27a; }
   #actBar button[data-act="lift"] svg { fill: #9fe3ff; }
   #actBar button[data-act="crouch"] svg { fill: #b6f0c8; }
+  #actBar button[data-act="jump"] { margin-left: 6px; }
+  #actBar button[data-act="jump"] svg { fill: #ffe27a; }
+  #actBar button[data-act="lie"] svg { fill: #cfc4ff; }
+  #actBar button.on { background: #6b3552; border-color: #ffd6e4; }
   #actBar button.stop { background: #823e60; border-color: #ffd0dd; }
   #actBar button kbd { font: 11px system-ui; border: 1px solid #ffffff63; border-radius: 5px; padding: 1px 5px; background: #ffffff14; }
   #actBar:not([hidden]) ~ #mapTip { bottom: 142px; }
@@ -277,12 +281,14 @@
   </div>
 </div>
 
-<div id="actBar" hidden role="group" aria-label="Couple actions">
+<div id="actBar" hidden role="group" aria-label="Character actions">
   <button class="act" data-act="hug" type="button" aria-keyshortcuts="H" title="Hug (H)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21C9 18 1 13 1 7.5A5.8 5.8 0 0 1 12 5a5.8 5.8 0 0 1 11 2.5C23 13 15 18 12 21Z"/></svg><span>Hug</span><kbd aria-hidden="true">H</kbd></button>
   <button class="act" data-act="kiss" type="button" aria-keyshortcuts="K" title="Kiss (K)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15c-2.1 0-4.7-1.3-5.5-2.8-.3-.5 0-1.1.6-1.1.9 0 3 .6 4.9 2 1.9-1.4 4-2 4.9-2 .6 0 .9.6.6 1.1C16.7 13.7 14.1 15 12 15z"/><path d="M12 13.2c-2 0-4.1-.6-5.1-1.9.9-.9 1.9-1.4 2.9-1.4.8 0 1.6.3 2.2.9.6-.6 1.4-.9 2.2-.9 1 0 2 .5 2.9 1.4-1 1.3-3.1 1.9-5.1 1.9z" opacity=".82"/></svg><span>Kiss</span><kbd aria-hidden="true">K</kbd></button>
   <button class="act" data-act="fight" type="button" aria-keyshortcuts="G" title="Playful fight (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l2.2 5.1L19 4.5l-1.6 5 4.6 1.7-5 1.9 1.1 5.2-4.7-2.6L12 21l-1.4-5.3-4.7 2.6 1.1-5.2-5-1.9L6.6 9.5 5 4.5l4.8 2.6z"/></svg><span>Fight</span><kbd aria-hidden="true">G</kbd></button>
   <button class="act" data-act="lift" type="button" aria-keyshortcuts="L" title="Lift her up (L)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2.6l6.6 5.8h-3.9v5.4H9.3V8.4H5.4zM4.2 17.2h15.6v4.2H4.2z"/></svg><span>Lift</span><kbd aria-hidden="true">L</kbd></button>
   <button class="act" data-act="crouch" type="button" aria-keyshortcuts="C" title="Crouch together (C)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6.3 3.4L12 8.5l5.7-5.1 1.4 1.6L12 11.3 4.9 5zM6.3 11.4L12 16.5l5.7-5.1 1.4 1.6L12 19.3 4.9 13z"/></svg><span>Crouch</span><kbd aria-hidden="true">C</kbd></button>
+  <button class="act" data-act="jump" type="button" aria-keyshortcuts="Space" title="Jump (Space)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2.4l5.2 6.4h-3.1v4.4H9.9V8.8H6.8zM6.6 15.6c1.5 1.9 3.4 2.9 5.4 2.9s3.9-1 5.4-2.9l1.5 1.3c-1.8 2.4-4.3 3.6-6.9 3.6s-5.1-1.2-6.9-3.6z"/></svg><span>Jump</span><kbd aria-hidden="true">Space</kbd></button>
+  <button class="act" data-act="lie" type="button" aria-keyshortcuts="X" title="Lie down on the grass (X)"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="7.4" cy="8.6" r="2.3"/><path d="M3.2 12.4h9.6a4.2 4.2 0 0 1 4.2 4.2v1.2h-2.1v-.9a2.1 2.1 0 0 0-2.1-2.1H6v-.1h-2.8zm-1.2 7h20v1.8h-20z"/></svg><span>Lie</span><kbd aria-hidden="true">X</kbd></button>
   <button class="act stop" id="actStop" hidden type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21C9 18 1 13 1 7.5A5.8 5.8 0 0 1 12 5a5.8 5.8 0 0 1 11 2.5C23 13 15 18 12 21Z"/></svg><span id="actStopLabel">Let go</span><kbd id="actStopKey" aria-hidden="true">H</kbd></button>
 </div>
 <div id="roamHint" class="hidden"></div>
@@ -1420,24 +1426,21 @@ const seaScreen = (() => {
     g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
   };
 
-  /* ---------- the article (all original editorial copy) ---------- */
+  /* ---------- the article: a Happy New Year note ---------- */
   const ARTICLE = {
-    kicker: 'FIELD NOTES FROM THE VALLEY',
-    title: 'The Garden That Breathes',
-    dek: 'A small valley where four seasons share one afternoon — and the sea keeps the time.',
-    byline: 'Words & pictures from the valley  ·  Floralia, Issue IV',
+    kicker: 'A NEW YEAR LETTER',
+    title: 'Happy New Year',
+    dek: '',
+    byline: '',
     blocks: [
-      { t: 'p', text: 'There is a valley that never quite decides what time of year it is. In the morning the cherry trees are still pink with spring; by noon the poppies have opened wide under a high summer sun; and by evening a single golden tree on the hillside is already letting its leaves go. Walk a few steps and the season turns with you — not as a trick, but as if the land itself were remembering every year at once.' },
-      { t: 'h', text: 'A garden of four moods' },
-      { t: 'p', text: 'The gardeners here are two quiet souls who make their rounds without hurry. One carries a straw hat, a red shirt and a green watering can; the other wears a crown of wildflowers and a little teal dress, and she is always half a step behind, pausing to look at whatever he has stopped to water. Their path loops through the flowerbeds in a slow, easy circle, and they follow it as if it were the most natural thing in the world.' },
-      { t: 'p', text: 'Nothing in the valley stands still. Grass whispers in the wind, flakes of blossom drift across the meadow, and the mountains change colour with the hours — blue and cold at dawn, warm and golden in the late light, violet under the first stars. Every so often a visitor brushes a bloom with a fingertip and the whole patch shivers in reply, a tiny ripple of colour that spreads and settles.' },
-      { t: 'quote', text: '“Four seasons, one afternoon — and the sea keeps the time for all of them.”' },
-      { t: 'h', text: 'The sea keeps the time' },
-      { t: 'p', text: 'To the west, the land slopes down to a quiet shore where the sun goes to rest. The beach is pale and soft, and beyond it the water rolls in slow, deliberate lines. At noon it mirrors a bright sky of photographic clouds; at golden hour it turns to hammered copper; and after dark a tide of blue-green plankton glows along every breaking wave.' },
-      { t: 'p', text: 'Here, too, hangs the Sea Story screen — a wide page of light held a little above the waves. Open it with the rune stone on the beach and it unfolds for you: a story to read at your own pace on the left, postcards to turn through on the right, and the sound of the water just below. Close it again when the sunset calls, and the sea keeps nothing but its reflection.' },
-      { t: 'h', text: 'A year in bloom' },
-      { t: 'p', text: 'One full year passes in sixteen minutes if you let it. Watch the sparkle of spring give way to deep summer green; watch autumn arrive as amber and rust, and winter settle silently over the pines. Then watch it all begin again. The valley is small, but it is never the same twice — and it is always glad of another pair of eyes.' },
-      { t: 'p', text: 'So stay a while. Scrub the hour, change the season, wander down to the shore. The gardeners will keep walking, the flowers will keep opening, and the screen above the sea will wait for you to turn the page.' },
+      { t: 'p', text: 'Naye saal ke shuru hone se pehle bas aapse kuch kehna hai. I\'m sorry for all those times jab main aapke saath rude hua, jab bina poori baat samjhe overreact kar diya, jab apni feelings theek se express nahi kar paaya, ya kabhi apne mood ki wajah se aapka dil dukha diya. Sorry un baaton ke liye bhi jo shayad maine gusse mein keh di, par mera matlab kabhi woh nahi tha.' },
+      { t: 'p', text: 'Kabhi hamari baatein banengi, kabhi bigadengi, kabhi ek dusre se shikayatein bhi hongi, but pyaar badhta hi rhegaa. Main nahi chahta ki hum ek dusre ko samajhne ke bajaye ek dusre ko samjhane chhod dein.' },
+      { t: 'p', text: 'Aapke saath rehkar jo main ban jaata hoon, woh mujhe khud mein bahut pasand hai. Shayad aapko andaaza bhi nahi hai ki aapka hona mere liye kitni badi baat hai. Bhale hi mere paas duniya ki har keemti cheez na ho, par aapka saath mujhe hamesha ameer mehsoos karata hai.' },
+      { t: 'p', text: 'I\'m genuinely grateful ki aap meri zindagi mein hain, ki mere paas koi hai jiske saath main apni chhoti se chhoti baat share kar sakta hoon, jiske saath bina kisi wajah ke hans sakta hoon aur jiske saath aane wale kal ke sapne dekh sakta hoon.' },
+      { t: 'p', text: 'I don\'t know what this year will bring for us, kitni khushiyan hongi, kitni mushkilein aayengi, kitni baar hum hasenge ya ek dusre se ladenge, but I know I want to experience all of it with you.' },
+      { t: 'p', text: 'Log naye saal mein bahut kuch naya maangenge, par mujhe aapka wahi purana saath chahiye, wahi baatein, wahi pagalpan, wahi aap aur wahi hum. I don\'t need us to be perfect, bas itna chahiye ki har baar, chahe kuch bhi ho, hum ek dusre ko choose karna na bhoolein.' },
+      { t: 'p', text: 'Waqt badlega, saal badlenge, hum bhi shayad pehle jaise na rahein, par meri har aane wale kal ki ek khwahish mein aap zaroor rehna. Thank you for being you, Sanjana. I\'m so lucky to have you. I love you, more than I probably manage to express. ❤️' },
+      { t: 'quote', text: 'Happy New Year, meri favourite and the only kuchupuchu. 🫶' },
     ],
   };
 
@@ -1510,10 +1513,10 @@ const seaScreen = (() => {
     items.push({ type, lines, top, font, lineH, color, x, accent: !!opt.accent });
     cy += lines.length * lineH + (opt.after || 0);
   }
-  addItem('kicker', ARTICLE.kicker, '600 26px ' + F_SANS, 34, C_GOLD, { after: 12 });
-  addItem('title', ARTICLE.title, '600 82px ' + F_SERIF, 92, '#f8f0df', { after: 12 });
-  addItem('dek', ARTICLE.dek, 'italic 400 38px ' + F_SERIF, 52, '#ead7aa', { after: 14 });
-  addItem('byline', ARTICLE.byline, '500 25px ' + F_SANS, 34, C_MUTED, { after: 6 });
+  addItem('kicker', ARTICLE.kicker, '600 26px ' + F_SANS, 34, C_GOLD, { after: 10 });
+  addItem('title', ARTICLE.title, '700 104px ' + F_SERIF, 118, '#ffe9b4', { after: 10 });
+  if (ARTICLE.dek) addItem('dek', ARTICLE.dek, 'italic 400 38px ' + F_SERIF, 52, '#ead7aa', { after: 14 });
+  if (ARTICLE.byline) addItem('byline', ARTICLE.byline, '500 25px ' + F_SANS, 34, C_MUTED, { after: 6 });
   cy += 12;
   items.push({ type: 'rule', top: cy, x: PADL, w: 230 });
   cy += 34;
@@ -1593,7 +1596,7 @@ const seaScreen = (() => {
     if ('letterSpacing' in g) g.letterSpacing = '5px';
     g.fillText('THE FLORALIA JOURNAL', 106, 84);
     g.textAlign = 'right'; g.font = '600 24px ' + F_SANS; g.fillStyle = C_ACCENT;
-    g.fillText('SEA STORY  ·  ISSUE IV', TW - 76, 82);
+    g.fillText('HAPPY NEW YEAR  ·  ISSUE V', TW - 76, 82);
     if ('letterSpacing' in g) g.letterSpacing = '0px';
     g.fillStyle = 'rgba(242,203,126,0.34)'; g.fillRect(60, 118, TW - 120, 2);
     g.restore();
@@ -1613,14 +1616,16 @@ const seaScreen = (() => {
         const y = it.top + 18;
         g.fillStyle = C_GOLD; g.save(); g.translate(PADL + 12, y); g.rotate(Math.PI / 4); g.fillRect(-6, -6, 12, 12); g.restore();
         g.strokeStyle = 'rgba(242,203,126,0.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(PADL + 36, y); g.lineTo(PADL + 154, y); g.stroke();
-        g.fillStyle = C_MUTED; g.font = 'italic 400 27px ' + F_SERIF; g.fillText('The Floralia Journal', PADL + 172, y + 9);
+        g.fillStyle = C_MUTED; g.font = 'italic 400 27px ' + F_SERIF; g.fillText('Happy New Year  ·  with love', PADL + 172, y + 9);
         continue;
       }
       g.font = it.font; g.fillStyle = it.color;
       if ('letterSpacing' in g) g.letterSpacing = it.type === 'kicker' ? '4px' : it.type === 'byline' ? '1px' : '0px';
       const lh = it.lineH, first = it.top + lh * 0.78, last = first + (it.lines.length - 1) * lh;
       if (it.accent) { g.save(); g.fillStyle = C_GOLD; g.fillRect(it.x - 36, it.top + 6, 7, last - it.top + 12); g.restore(); }
+      if (it.type === 'title') { g.shadowColor = 'rgba(255,190,105,0.55)'; g.shadowBlur = 24; }
       for (let k = 0; k < it.lines.length; k++) g.fillText(it.lines[k], it.x, first + k * lh);
+      if (it.type === 'title') { g.shadowBlur = 0; g.shadowColor = 'transparent'; }
       if ('letterSpacing' in g) g.letterSpacing = '0px';
     }
   })();
@@ -4514,7 +4519,7 @@ function animateWalker(c,dt,reclining=false) {
 const act = (() => {
   const bar = $('actBar'), stopBtn = $('actStop'), stopLabel = $('actStopLabel'), stopKey = $('actStopKey');
   const range = 1.7;
-  const KEYS = { KeyH: 'hug', KeyK: 'kiss', KeyG: 'fight', KeyL: 'lift', KeyC: 'crouch' };
+  const KEYS = { KeyH: 'hug', KeyK: 'kiss', KeyG: 'fight', KeyL: 'lift', KeyC: 'crouch', Space: 'jump', KeyX: 'lie' };
   const buttons = {};
   const pos = new THREE.Vector3(), rotation = new THREE.Quaternion();
   const view = new THREE.Vector3(), target = new THREE.Vector3();
@@ -4952,20 +4957,174 @@ const act = (() => {
     },
   };
 
-  /* ---------- lifecycle (same contract as the old single Hug control) ---------- */
-  function participant(role) { return mp.role === role ? mp.cid : mp.seatIds[role]; }
-  function available(limit) {
+  /* ---------- individual actions: jump & lie flat on the ground ---------- */
+  const JUMP_DUR = .88;
+  const solo = [null, null];            // per-character: { id, kind: 'jump' | 'lie', started, release, t, down, downAtRelease }
+  function myIndices() {
+    if (mp.active) return mp.isPlayer() ? [mp.charIndex()] : [];
+    return [0, 1];
+  }
+  function soloKind(i) { const h = solo[i]; return h && h.release === null ? h.kind : ''; }
+  function soloHeld() { return !!((solo[0] && solo[0].kind === 'lie') || (solo[1] && solo[1].kind === 'lie')); }
+  function resetSolo(i) {
+    if (!solo[i]) return;
+    solo[i] = null;
+    const c = couple.chars && couple.chars[i];
+    if (c && c.shadow) c.shadow.scale.setScalar(1);
+  }
+  function seatChanged(i) { if (!(mp.active && mp.isPlayer() && i === mp.charIndex())) resetSolo(i); }
+  function cancelMine() { for (const i of myIndices()) resetSolo(i); }
+  function envOk() {
     if (!ready || !couple.ready || lounge.on || lounge.cam > .01 || seaScreen.on) return false;
     if (mp.active) {
       if (!mp.connected) return false;
-      for (const role of ['boy', 'girl']) {
-        if (mp.role === role) { if (lounge.mpLying(mp.charIndex())) return false; }
-        else {
-          const r = mp.remote[role];
-          if (!mp.seatIds[role] || !r.hasPose || r.mode === 'lounge' || Date.now() - r.lastRx > 2200) return false;
+      if (mp.isPlayer() && lounge.mpLying(mp.charIndex())) return false;
+    } else if (mp.role !== 'offline') return false;
+    return true;
+  }
+  function soloAvailable() { return envOk() && (!mp.active || mp.isPlayer()); }
+  function startSolo(i, kind, message) {
+    solo[i] = { id: message ? message.actId : mp.cid + '-' + Date.now() + i, kind, started: performance.now(), release: null, t: 0, down: 0, downAtRelease: 0 };
+    return solo[i];
+  }
+  function releaseSolo(i, notify) {
+    const h = solo[i]; if (!h || h.kind !== 'lie' || h.release !== null) return;
+    const now = performance.now();
+    h.t = Math.max(0, (now - h.started) / 1000);
+    h.downAtRelease = ss(0, .72, h.t);
+    h.release = now;
+    if (notify && mp.active && mp.isPlayer() && i === mp.charIndex()) mp.sendSolo(h, true);
+  }
+  function pressSolo(kind) {
+    if (active) return;                       // a couple action is running (or fading out)
+    if (!soloAvailable()) return;
+    const idxs = myIndices(); if (!idxs.length) return;
+    if (kind === 'jump') {
+      if (idxs.some(i => solo[i])) return;
+      for (const i of idxs) { const h = startSolo(i, 'jump', null); if (mp.active) mp.sendSolo(h, false); }
+    } else if (kind === 'lie') {
+      if (idxs.some(i => solo[i] && solo[i].kind === 'lie' && solo[i].release === null)) {
+        for (const i of idxs) releaseSolo(i, true);
+        return;
+      }
+      if (idxs.some(i => solo[i])) return;
+      for (const i of idxs) { const h = startSolo(i, 'lie', null); if (mp.active) mp.sendSolo(h, false); }
+    }
+  }
+  function receiveSolo(m) {
+    if (!mp.active || mp.role === m.role) return;
+    const i = m.role === 'girl' ? 1 : 0, id = m.actId || 'solo', h = solo[i];
+    if (m.end) { if (h && h.id === id) releaseSolo(i, false); return; }
+    if (m.kind === 'jump') { if (!h) startSolo(i, 'jump', { actId: id }); return; }
+    if (m.kind === 'lie') {
+      if (h) { if (h.kind === 'lie' && h.id === id) h.release = null; return; }
+      startSolo(i, 'lie', { actId: id });
+    }
+  }
+  // heartbeat fallback: keeps a lying partner lying on other screens even if pose packets pause
+  function hbSolo(m) {
+    if (!mp.active) return;
+    const i = m.role === 'girl' ? 1 : 0, h = solo[i];
+    if (mp.isPlayer() && i === mp.charIndex()) return;
+    if (m.solo === 'lie') { if (!h || h.kind !== 'lie') { solo[i] = null; startSolo(i, 'lie', { actId: 'hb-' + m.id }); } }
+    else if (h && h.kind === 'lie') releaseSolo(i, false);
+  }
+  function updateSolo(now) {
+    for (let i = 0; i < 2; i++) {
+      const h = solo[i]; if (!h) continue;
+      h.t = Math.max(0, (now - h.started) / 1000);
+      if (h.kind === 'jump') {
+        if (h.t >= JUMP_DUR || lounge.on || lounge.cam > .01 || seaScreen.on) resetSolo(i);
+        continue;
+      }
+      // lying down (hold): stands up on release, on movement, or when another view takes over
+      const local = !mp.active || (mp.isPlayer() && i === mp.charIndex());
+      const moving = state.roam && (keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD') ||
+        keys.has('ArrowUp') || keys.has('ArrowDown') || keys.has('ArrowLeft') || keys.has('ArrowRight'));
+      if (local && h.release === null && (moving || lounge.on || lounge.cam > .01 || seaScreen.on)) releaseSolo(i, true);
+      if (h.release === null) h.down = ss(0, .72, h.t);
+      else {
+        const fade = 1 - ss(0, .5, (now - h.release) / 1000);
+        h.down = h.downAtRelease * fade;
+        if (fade <= 0) { resetSolo(i); continue; }
+      }
+    }
+  }
+  // Poses for the individual actions, layered after the walker like the couple poses.
+  function poseSolo(c) {
+    const i = c === couple.chars[0] ? 0 : 1, h = solo[i];
+    if (!h || active) return;
+    const { root, body, legs, scale } = c;
+    const yaw = root.rotation.y, ground = root.position.y;
+    root.rotation.order = 'YXZ';
+    if (h.kind === 'jump') {
+      const t = h.t;
+      const air = clamp((t - .13) / .56, 0, 1);          // 0..1 while off the ground
+      const airS = Math.sin(Math.PI * air);              // soft 0 → 1 → 0 arc
+      const jumpY = .62 * 4 * air * (1 - air);
+      const takeoff = ss(0, .13, t) * (1 - ss(.12, .24, t));
+      const land = ss(.66, .73, t) * (1 - ss(.73, .9, t));
+      const bend = clamp(Math.max(takeoff, land), 0, 1);
+      root.rotation.set(0, yaw, 0);
+      root.position.y = ground + jumpY;
+      const hip = .985 - .24 * bend - .03 * airS;
+      setBody(c, hip, .15 * bend - .06 * airS, 0, 0, 0, 0, 0);
+      for (const leg of legs) {
+        plantLeg(leg, hip, .02, 0, leg.s * .02, 0);
+        const k = ss(0, .5, airS);
+        if (k > .001) {
+          // tuck both knees up in the air
+          leg.thigh.rotation.x = mixN(leg.thigh.rotation.x, -.85 + leg.s * .14, k);
+          leg.calf.rotation.x = mixN(leg.calf.rotation.x, 1.25, k);
+          leg.foot.rotation.x = mixN(leg.foot.rotation.x, .45, k);
         }
       }
-    } else if (mp.role !== 'offline') return false;
+      // arms swing up overhead for the leap, then come back down
+      const w = ss(.02, .2, t) * (1 - ss(.74, .9, t));
+      for (const leg of legs) {
+        const a = leg.s;
+        _a.set(a * (.28 + .09 * airS), 1.6 + .48 * airS, .06);
+        _b.set(a * .9, .1, -.15);
+        reach(leg, c, _a, _b, w);
+      }
+      c.shadow.position.set(c.px, ground + .035, c.pz);
+      c.shadow.rotation.y = yaw;
+      c.shadow.scale.setScalar(1 - .3 * (jumpY / .62));
+      return;
+    }
+    // lie flat on the back: pivot around the hips so the body settles softly onto the grass
+    const down = h.down, a = down * Math.PI / 2;
+    root.rotation.set(-a, yaw, 0);
+    root.position.y = ground + scale * (.94 * (1 - Math.cos(a)) - .77 * down);
+    const knee = 1.15 * Math.sin(a) * (1 - .2 * down);
+    setBody(c, .94, 0, 0, 0, 0, .004 * Math.sin(performance.now() * .0019 + i) * down, 0);
+    for (const leg of legs) {
+      leg.thigh.position.set(leg.s * .095, .94, 0);
+      leg.thigh.rotation.set(-knee, 0, leg.s * (.05 + .05 * down));
+      leg.calf.rotation.set(2 * knee + .06 * down, 0, 0);
+      leg.foot.rotation.set(-knee + .30 * down, 0, 0);
+    }
+    for (const leg of legs) {
+      const s = leg.s;
+      aim(leg, s * .34, -1, .05, s * .20, -1, .12, ss(0, .5, down));
+    }
+    // a longer soft shadow under the whole body
+    const hx = Math.sin(c.yaw), hz = Math.cos(c.yaw);
+    c.shadow.position.set(c.px + hx * .44 * scale * down, ground + .035, c.pz + hz * .44 * scale * down);
+    c.shadow.rotation.y = c.yaw;
+    c.shadow.scale.set(1, 1, 1 + 1.35 * down);
+  }
+
+  /* ---------- lifecycle ---------- */
+  function participant(role) { return mp.role === role ? mp.cid : mp.seatIds[role]; }
+  function available(limit, ignoreSolo = false) {
+    if (!envOk()) return false;
+    if (mp.active) {
+      const other = mp.role === 'boy' ? 'girl' : 'boy';
+      const r = mp.remote[other];
+      if (!mp.seatIds[other] || !r.hasPose || r.mode === 'lounge' || Date.now() - r.lastRx > 2200) return false;
+    }
+    if (!ignoreSolo && (solo[0] || solo[1])) return false;
     const [a, b] = couple.chars;
     return Math.hypot(b.px - a.px, b.pz - a.pz) <= limit;
   }
@@ -4995,6 +5154,7 @@ const act = (() => {
     if (notify && active.online && mp.isPlayer()) mp.sendAct(active, true);
   }
   function press(kind) {
+    if (kind === 'jump' || kind === 'lie') { pressSolo(kind); return; }
     if (mp.active && !mp.isPlayer()) return;
     if (active) { if (active.kind === kind && active.release === null) release(true); return; }
     if (KINDS[kind] && available(range)) start(null, kind);
@@ -5010,15 +5170,33 @@ const act = (() => {
   }
   function refreshBar() {
     const mine = !mp.active || mp.isPlayer();
-    const show = mine && (active ? active.release === null : available(range));
+    const coupleLive = !!(active && active.release === null);
+    let myLie = false, myJump = false;
+    if (mine) {
+      if (mp.active) {
+        const s = mp.isPlayer() ? solo[mp.charIndex()] : null;
+        if (s) { if (s.kind === 'lie' && s.release === null) myLie = true; else if (s.kind === 'jump') myJump = true; }
+      } else {
+        for (const s of solo) if (s) { if (s.kind === 'lie' && s.release === null) myLie = true; else if (s.kind === 'jump') myJump = true; }
+      }
+    }
+    let show = false, mode = '';
+    if (mine && coupleLive) { show = true; mode = 'c:' + active.kind; }
+    else if (mine && myLie) { show = true; mode = 's:lie'; }
+    else if (mine && !active && soloAvailable()) { const anyJump = !!((solo[0] && solo[0].kind === 'jump') || (solo[1] && solo[1].kind === 'jump')); show = true; mode = 'menu:' + (available(range, anyJump) ? 'all' : 'solo'); }
     if (bar.hidden === show) bar.hidden = !show;
-    if (!show) return;
-    const mode = active ? active.kind : 'menu';
+    if (!show) { if (bar.dataset.mode) bar.dataset.mode = ''; return; }
     if (bar.dataset.mode === mode) return;
     bar.dataset.mode = mode;
-    for (const k in buttons) buttons[k].hidden = !!active;
-    stopBtn.hidden = !active;
-    if (active) { stopLabel.textContent = KINDS[active.kind].stop; stopKey.textContent = KINDS[active.kind].key; }
+    const coupleMode = mode.startsWith('c:'), stopMode = coupleMode || mode === 's:lie', showAll = mode === 'menu:all';
+    for (const k in buttons) {
+      const soloBtn = k === 'jump' || k === 'lie';
+      buttons[k].hidden = stopMode || (!soloBtn && !showAll);
+      buttons[k].classList.toggle('on', soloBtn && mode !== 's:lie' && (k === 'jump' ? myJump : false));
+    }
+    stopBtn.hidden = !stopMode;
+    if (coupleMode && active) { stopLabel.textContent = KINDS[active.kind].stop; stopKey.textContent = KINDS[active.kind].key; }
+    else if (mode === 's:lie') { stopLabel.textContent = 'Stand up'; stopKey.textContent = 'X'; }
   }
   function update() {
     if (cameraOffset) { camera.position.copy(pos); camera.quaternion.copy(rotation); cameraOffset = false; }
@@ -5035,6 +5213,7 @@ const act = (() => {
       K.timeline(h, h.t, left, fade);
       if (left <= 0 || fade <= 0) { active = null; document.body.classList.remove('acting'); }
     }
+    updateSolo(now);
     const cur = active;
     if (cur) { const K = KINDS[cur.kind]; if (K.fx) K.fx(cur); else hideFx(); } else hideFx();
     refreshBar();
@@ -5055,30 +5234,41 @@ const act = (() => {
   function key(e) {
     const kind = KEYS[e.code];
     if (!kind || e.ctrlKey || e.altKey || e.metaKey) return false;
-    if (!bar.hidden) { if (!e.repeat) { tap.play(1); press(kind); } return true; }
+    if (!bar.hidden) { e.preventDefault(); if (!e.repeat) { tap.play(1); press(kind); } return true; }
     return false;
   }
   for (const btn of bar.querySelectorAll('button[data-act]')) {
     buttons[btn.dataset.act] = btn;
     btn.addEventListener('click', () => press(btn.dataset.act));
   }
-  stopBtn.addEventListener('click', () => { if (active) release(true); });
+  stopBtn.addEventListener('click', () => {
+    if (active) { if (active.release === null) release(true); }
+    else press('lie');
+  });
 
-  // deterministic test hook: jump the active timeline to `sec` seconds
+  // deterministic test hooks: jump the active timeline (couple action) or an individual action to `sec` seconds
   function _seek(sec) {
     if (!active) return;
     active.started = performance.now() - sec * 1000;
     active.t = sec;
   }
-  return { update, pose, frame, key, press, receive, _seek,
+  function _seekSolo(i, sec) {
+    const h = solo[i]; if (!h) return;
+    const now = performance.now();
+    h.started = now - sec * 1000; h.t = sec;
+    if (h.release !== null) { h.release = now - sec * 1000; h.downAtRelease = 1; }
+  }
+  return { update, pose, poseSolo, frame, key, press, receive, receiveSolo, hbSolo, seatChanged, cancelMine, soloKind, soloHeld, _seek, _seekSolo,
     get active() { return !!active; }, get kind() { return active ? active.kind : ''; }, get visible() { return bar && !bar.hidden; },
+    get soloDebug() { return solo.map(h => h ? { kind: h.kind, t: +h.t.toFixed(2), down: +(h.down || 0).toFixed(2), release: h.release } : null); },
     get debug() { return active ? { kind: active.kind, t: active.t, release: active.release, started: active.started, now: performance.now(), beat: active.beat, u: active.u, wind: active.wind, strike: active.strike, recoil: active.recoil, side: active.side, ready: active.ready, help: active.hold, up: active.up, down: active.down, lean: active.lean } : null; } };
 })();
 
 
+
 function updateCouple(dt, elapsed, stamp=performance.now()) {
   if (!couple.ready) return;
-  if (act.active && !mp.active && !lounge.on && !roam.moving) {
+  if ((act.active || act.soloHeld()) && !mp.active && !lounge.on && !roam.moving) {
     for (const c of couple.chars) {
       c.root.position.set(c.px,c.py,c.pz);
       c.root.rotation.set(0,c.yaw+Math.PI,0,'YXZ');
@@ -5091,6 +5281,7 @@ function updateCouple(dt, elapsed, stamp=performance.now()) {
     for (const c of couple.chars) act.pose(c);
     act.frame();
   }
+  for (const c of couple.chars) act.poseSolo(c);
 }
 
 function moveCouple(dt, elapsed, stamp) {
@@ -5260,6 +5451,7 @@ const mp = (() => {
         const R = S.remote[role];
         R.weatherAt=null; R.delay=null;
         R.active = !!id; R.hasPose = false; R.lastRx = 0;
+        if (act && act.seatChanged) act.seatChanged(role === 'girl' ? 1 : 0);
       } else {
         S.remote[role].active = !!id;
       }
@@ -5469,6 +5661,7 @@ const mp = (() => {
         msg.climate=climatePacket();
         msg.scr = !!seaScreen.on;                    // the big Sea Story screen is shared by both players
         msg.scrTs = S.scrTs; msg.scrBy = S.scrBy;    // last-toggle-wins register (see S.toggleScreen)
+        msg.solo = act && act.soloKind ? act.soloKind(S.role === 'girl' ? 1 : 0) : '';   // 'lie' keeps showing while resting
       }
       S.client.publish(T_HB, JSON.stringify(msg), { qos: 0 });
     } catch (e) {}
@@ -5509,6 +5702,10 @@ const mp = (() => {
     S.client.publish(T_ST,JSON.stringify({t:'act',id:S.cid,role:S.role,kind:a.kind,
       boy:a.boy,girl:a.girl,actId:a.id,angle:a.yaw,end}),{qos:1,retain:false});
   };
+  S.sendSolo = (s,end) => {
+    if (!S.connected || !S.isPlayer()) return;
+    try { S.client.publish(T_ST,JSON.stringify({t:'solo',id:S.cid,role:S.role,kind:s.kind,actId:s.id,end}),{qos:1,retain:false}); } catch (e) {}
+  };
   function handleMessage(topic, payload) {
     let m; try { m = JSON.parse(payload.toString()); } catch (e) { return; }
     if (!m || m.id === S.cid) return;
@@ -5520,6 +5717,7 @@ const mp = (() => {
       if (isPlayerRole && S.seatIds[m.role] === m.id) {
         applyPose(m.role, m);
         receiveClimate(m);
+        if (m.role !== S.role) act.hbSolo(m);
         // players share the big Sea Story screen state: the most recent toggle wins
         const ts = +m.scrTs || 0, by = String(m.scrBy || m.id);
         if (S.isPlayer() && ts > 0 && (ts > S.scrTs || (ts === S.scrTs && by > S.scrBy))) { S.scrTs = ts; S.scrBy = by; adoptScr(m.scr); }
@@ -5533,6 +5731,7 @@ const mp = (() => {
       if (S.seatIds[m.role] !== m.id) return;
       if (m.t === 'climate') receiveClimate(m);
       else if (m.t === 'act' || m.t === 'hug') act.receive(m);
+      else if (m.t === 'solo') act.receiveSolo(m);
       else applyPose(m.role,m);
     }
   }
@@ -5555,6 +5754,7 @@ const mp = (() => {
   /* ---------- seat assignment (first opener = boy, second = girl) ---------- */
   function assignRole(role) {
     const prev = S.role;
+    if (act && act.cancelMine) act.cancelMine();     // a seat change ends any individual jump / lie
     S.role = role; S.roleLocked = true;
     // leaving a lounger / seat: stand up first (no-op unless this browser was lying down)
     if (prev === 'boy' || prev === 'girl') {
@@ -6098,6 +6298,7 @@ const lounge = (() => {
     c.px = L.foot.x; c.pz = L.foot.z; c.py = L.gy; c.yaw = S.yawChar;
     c.shadow.position.set(L.center.x, L.gy + 0.035, L.center.z);
     c.shadow.rotation.y = S.yawChar;
+    c.shadow.scale.setScalar(1);
     animateWalker(c,dt,true);
   };
 
