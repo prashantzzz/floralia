@@ -230,6 +230,40 @@
     #mpPanel .mp-sub { font-size: 9.5px; }
   }
 
+  /* ————— first-visit character picker ————— */
+  #rolePicker {
+    position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 24px;
+    background: radial-gradient(ellipse at 50% 35%, rgba(22, 32, 64, 0.93) 0%, rgba(8, 11, 24, 0.96) 55%, rgba(4, 6, 13, 0.98) 100%);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    animation: rpFade .45s ease both;
+  }
+  #rolePicker[hidden] { display: none; }
+  #rolePicker .rp-inner { text-align: center; max-width: 620px; width: 100%; }
+  #rolePicker .rp-title {
+    font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; font-style: italic;
+    font-size: clamp(34px, 5.5vw, 54px); letter-spacing: .04em; color: #f6f2ea; text-shadow: 0 0 34px rgba(255, 150, 220, .45);
+  }
+  #rolePicker .rp-sub { margin-top: 8px; font-size: 11px; letter-spacing: .34em; text-transform: uppercase; color: rgba(246, 242, 234, .62); }
+  #rolePicker .rp-note { margin: 22px auto 26px; max-width: 440px; font-size: 15px; line-height: 1.55; color: rgba(246, 242, 234, .84); }
+  #rolePicker .rp-choices { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+  #rolePicker .rp-choice {
+    flex: 1 1 150px; max-width: 200px; padding: 22px 18px 18px; border-radius: 22px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .18); color: #fff6f1;
+    font: 600 18px "Segoe UI", system-ui, sans-serif; letter-spacing: .06em;
+    transition: transform .2s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease;
+  }
+  #rolePicker .rp-choice svg { width: 46px; height: 46px; }
+  #rolePicker .rp-choice.boy { border-color: rgba(143, 212, 255, .55); }
+  #rolePicker .rp-choice.boy svg { fill: #8fd4ff; }
+  #rolePicker .rp-choice.girl { border-color: rgba(255, 170, 217, .55); }
+  #rolePicker .rp-choice.girl svg { fill: #ffaad9; }
+  #rolePicker .rp-choice:hover, #rolePicker .rp-choice:focus-visible { transform: translateY(-3px); background: rgba(255, 255, 255, .12); }
+  #rolePicker .rp-choice.boy:hover, #rolePicker .rp-choice.boy:focus-visible { box-shadow: 0 12px 40px rgba(143, 212, 255, .25); }
+  #rolePicker .rp-choice.girl:hover, #rolePicker .rp-choice.girl:focus-visible { box-shadow: 0 12px 40px rgba(255, 170, 217, .25); }
+  @keyframes rpFade { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { #rolePicker { animation: none; } #rolePicker .rp-choice { transition: none; } }
+
   /* ————— Loader ————— */
   #loader {
     position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
@@ -305,9 +339,9 @@
   <button class="act" data-act="kiss" type="button" aria-keyshortcuts="K" title="Kiss (K)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15c-2.1 0-4.7-1.3-5.5-2.8-.3-.5 0-1.1.6-1.1.9 0 3 .6 4.9 2 1.9-1.4 4-2 4.9-2 .6 0 .9.6.6 1.1C16.7 13.7 14.1 15 12 15z"/><path d="M12 13.2c-2 0-4.1-.6-5.1-1.9.9-.9 1.9-1.4 2.9-1.4.8 0 1.6.3 2.2.9.6-.6 1.4-.9 2.2-.9 1 0 2 .5 2.9 1.4-1 1.3-3.1 1.9-5.1 1.9z" opacity=".82"/></svg><span>Kiss</span><kbd aria-hidden="true">K</kbd></button>
   <button class="act" data-act="fight" type="button" aria-keyshortcuts="G" title="Playful fight (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l2.2 5.1L19 4.5l-1.6 5 4.6 1.7-5 1.9 1.1 5.2-4.7-2.6L12 21l-1.4-5.3-4.7 2.6 1.1-5.2-5-1.9L6.6 9.5 5 4.5l4.8 2.6z"/></svg><span>Fight</span><kbd aria-hidden="true">G</kbd></button>
   <button class="act" data-act="lift" type="button" aria-keyshortcuts="L" title="Lift her up (L)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2.6l6.6 5.8h-3.9v5.4H9.3V8.4H5.4zM4.2 17.2h15.6v4.2H4.2z"/></svg><span>Lift</span><kbd aria-hidden="true">L</kbd></button>
-  <button class="act" data-act="crouch" type="button" aria-keyshortcuts="C" title="Crouch together (C)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6.3 3.4L12 8.5l5.7-5.1 1.4 1.6L12 11.3 4.9 5zM6.3 11.4L12 16.5l5.7-5.1 1.4 1.6L12 19.3 4.9 13z"/></svg><span>Crouch</span><kbd aria-hidden="true">C</kbd></button>
   <button class="act" data-act="jump" type="button" aria-keyshortcuts="Space" title="Jump (Space)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2.4l5.2 6.4h-3.1v4.4H9.9V8.8H6.8zM6.6 15.6c1.5 1.9 3.4 2.9 5.4 2.9s3.9-1 5.4-2.9l1.5 1.3c-1.8 2.4-4.3 3.6-6.9 3.6s-5.1-1.2-6.9-3.6z"/></svg><span>Jump</span><kbd aria-hidden="true">Space</kbd></button>
   <button class="act" data-act="lie" type="button" aria-keyshortcuts="X" title="Lie down on the grass (X)"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="7.4" cy="8.6" r="2.3"/><path d="M3.2 12.4h9.6a4.2 4.2 0 0 1 4.2 4.2v1.2h-2.1v-.9a2.1 2.1 0 0 0-2.1-2.1H6v-.1h-2.8zm-1.2 7h20v1.8h-20z"/></svg><span>Lie</span><kbd aria-hidden="true">X</kbd></button>
+  <button class="act" data-act="crouch" type="button" aria-keyshortcuts="C" title="Crouch down (C)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6.3 3.4L12 8.5l5.7-5.1 1.4 1.6L12 11.3 4.9 5zM6.3 11.4L12 16.5l5.7-5.1 1.4 1.6L12 19.3 4.9 13z"/></svg><span>Crouch</span><kbd aria-hidden="true">C</kbd></button>
   <button class="act stop" id="actStop" hidden type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21C9 18 1 13 1 7.5A5.8 5.8 0 0 1 12 5a5.8 5.8 0 0 1 11 2.5C23 13 15 18 12 21Z"/></svg><span id="actStopLabel">Let go</span><kbd id="actStopKey" aria-hidden="true">H</kbd></button>
 </div>
 <div id="roamHint" class="hidden"></div>
@@ -318,6 +352,24 @@
   <div class="mp-sub" id="mpSub">looking for the garden room…</div>
 </div>
 <pre id="diag" hidden aria-hidden="true"></pre>
+
+<div id="rolePicker" hidden role="dialog" aria-modal="true" aria-labelledby="rolePickerTitle">
+  <div class="rp-inner">
+    <div class="rp-title" id="rolePickerTitle">Floralia</div>
+    <div class="rp-sub">a year in bloom</div>
+    <p class="rp-note">Nobody else is in the garden right now. Choose who you want to be before you step in — your partner will join you when someone arrives.</p>
+    <div class="rp-choices">
+      <button class="rp-choice boy" type="button" data-role="boy" title="Enter the garden as the Boy">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2.4a4.7 4.7 0 1 0 0 9.4 4.7 4.7 0 0 0 0-9.4zm-6.3 12.4c0-1.6 2.1-2.8 6.3-2.8s6.3 1.2 6.3 2.8v6.8H5.7z"/></svg>
+        <span>Boy</span>
+      </button>
+      <button class="rp-choice girl" type="button" data-role="girl" title="Enter the garden as the Girl">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2.2a4.7 4.7 0 1 0 0 9.4 4.7 4.7 0 0 0 0-9.4zm-6.6 12.1c0-1.5 2.2-2.6 6.6-2.6s6.6 1.1 6.6 2.6l-1.4 7.5H6.8z"/></svg>
+        <span>Girl</span>
+      </button>
+    </div>
+  </div>
+</div>
 
 <div id="loader">
   <div class="inner">
@@ -4894,11 +4946,12 @@ function animateWalker(c,dt,reclining=false) {
   c.mat.emissiveIntensity=.23+.45*skyU.uNight.value;
 }
 
-// Couple actions — hug, kiss, fight, lift and crouch — are temporary shared poses layered over
+// Couple actions — hug, kiss, fight and lift — are temporary shared poses layered over
 // the two walkers' normal world positions. Movement, ownership and network coordinates stay
 // independent of the pose; each action is a small timeline that turns the pair toward each other,
 // steps them into formation, performs, and blends back out. Either player can stop it (button,
-// hotkey or moving), it ends by itself, and spectators see the same pose.
+// hotkey or moving), it ends by itself, and spectators see the same pose. They also work when
+// the other player is offline: the partner character waits beside you as a companion.
 const act = (() => {
   const bar = $('actBar'), stopBtn = $('actStop'), stopLabel = $('actStopLabel'), stopKey = $('actStopKey');
   const range = 1.7;
@@ -5310,45 +5363,20 @@ const act = (() => {
       },
       frame(h) { setCam(h, 2.95 + .35 * h.up, 1.95, 1.5 + .32 * h.up, 1.1 + .42 * h.up, .94, .34); },
     },
-
-    crouch: {
-      key: 'C', stop: 'Stand up', duration: Infinity, fade: .55,
-      timeline(h, t, left, fade) {
-        h.turn = ss(0, .5, t) * ss(0, .55, left);
-        h.approach = ss(.2, 1.0, t) * ss(.15, 1.0, left);
-        h.down = ss(.3, .95, t) * ss(.05, .5, left);
-        h.camera = ss(0, 1.12, t) * ss(0, 1.0, left);
-        for (const k of ['turn', 'approach', 'down', 'camera']) h[k] *= fade;
-      },
-      pose(h, c, boy) {
-        const s = boy ? 1 : -1, gap = .84, lat = .03, down = h.down;
-        placeChar(h, c, boy, -s * gap / 2, s * lat, 0);
-        const hip = .985 - .40 * down;
-        const leanX = .40 * down + .03 * down * Math.sin(h.t * 2.1 + (boy ? .6 : 0));
-        const leanZ = .05 * down * Math.sin(h.t * 1.35 + (boy ? 0 : 1.9));
-        setBody(c, hip, leanX, 0, leanZ, 0, 0, 0);
-        for (const leg of c.legs) plantLeg(leg, hip, .04, 0, leg.s * .05 * down, 0);
-        // both crouch down low, hands resting on their knees, peeking at each other
-        for (const leg of c.legs) {
-          const a = leg.s;
-          _a.set(a * .125, hip + .02, .30);
-          _b.set(a * .9, .05, -.45);
-          reach(leg, c, _a, _b, down);
-        }
-      },
-      frame(h) { setCam(h, 2.55 - .1 * h.down, 1.7, 1.6 - .72 * h.down, 1.1 - .42 * h.down, .966, .259); },
-    },
   };
 
-  /* ---------- individual actions: jump & lie flat on the ground ---------- */
+  /* ---------- individual actions: jump, lie flat on the grass & deep crouch ---------- */
   const JUMP_DUR = .88;
-  const solo = [null, null];            // per-character: { id, kind: 'jump' | 'lie', started, release, t, down, downAtRelease }
+  const HOLD_DOWN = { lie: .72, crouch: .40 };     // seconds to settle down
+  const HOLD_UP = { lie: .5, crouch: .34 };        // seconds to stand back up
+  const isHoldKind = (k) => k === 'lie' || k === 'crouch';
+  const solo = [null, null];            // per-character: { id, kind: 'jump' | 'lie' | 'crouch', started, release, t, down, downAtRelease }
   function myIndices() {
     if (mp.active) return mp.isPlayer() ? [mp.charIndex()] : [];
     return [0, 1];
   }
   function soloKind(i) { const h = solo[i]; return h && h.release === null ? h.kind : ''; }
-  function soloHeld() { return !!((solo[0] && solo[0].kind === 'lie') || (solo[1] && solo[1].kind === 'lie')); }
+  function soloHeld() { return !!((solo[0] && isHoldKind(solo[0].kind)) || (solo[1] && isHoldKind(solo[1].kind))); }
   function resetSolo(i) {
     if (!solo[i]) return;
     solo[i] = null;
@@ -5371,10 +5399,10 @@ const act = (() => {
     return solo[i];
   }
   function releaseSolo(i, notify) {
-    const h = solo[i]; if (!h || h.kind !== 'lie' || h.release !== null) return;
+    const h = solo[i]; if (!h || !isHoldKind(h.kind) || h.release !== null) return;
     const now = performance.now();
     h.t = Math.max(0, (now - h.started) / 1000);
-    h.downAtRelease = ss(0, .72, h.t);
+    h.downAtRelease = ss(0, HOLD_DOWN[h.kind], h.t);
     h.release = now;
     if (notify && mp.active && mp.isPlayer() && i === mp.charIndex()) mp.sendSolo(h, true);
   }
@@ -5385,13 +5413,13 @@ const act = (() => {
     if (kind === 'jump') {
       if (idxs.some(i => solo[i])) return;
       for (const i of idxs) { const h = startSolo(i, 'jump', null); if (mp.active) mp.sendSolo(h, false); }
-    } else if (kind === 'lie') {
-      if (idxs.some(i => solo[i] && solo[i].kind === 'lie' && solo[i].release === null)) {
+    } else if (isHoldKind(kind)) {
+      if (idxs.some(i => solo[i] && solo[i].kind === kind && solo[i].release === null)) {
         for (const i of idxs) releaseSolo(i, true);
         return;
       }
       if (idxs.some(i => solo[i])) return;
-      for (const i of idxs) { const h = startSolo(i, 'lie', null); if (mp.active) mp.sendSolo(h, false); }
+      for (const i of idxs) { const h = startSolo(i, kind, null); if (mp.active) mp.sendSolo(h, false); }
     }
   }
   function receiveSolo(m) {
@@ -5399,18 +5427,19 @@ const act = (() => {
     const i = m.role === 'girl' ? 1 : 0, id = m.actId || 'solo', h = solo[i];
     if (m.end) { if (h && h.id === id) releaseSolo(i, false); return; }
     if (m.kind === 'jump') { if (!h) startSolo(i, 'jump', { actId: id }); return; }
-    if (m.kind === 'lie') {
-      if (h) { if (h.kind === 'lie' && h.id === id) h.release = null; return; }
-      startSolo(i, 'lie', { actId: id });
+    if (isHoldKind(m.kind)) {
+      if (h) { if (h.kind === m.kind && h.id === id) h.release = null; return; }
+      startSolo(i, m.kind, { actId: id });
     }
   }
-  // heartbeat fallback: keeps a lying partner lying on other screens even if pose packets pause
+  // heartbeat fallback: keeps a lying / crouching partner in pose on other screens even if pose packets pause
   function hbSolo(m) {
     if (!mp.active) return;
     const i = m.role === 'girl' ? 1 : 0, h = solo[i];
     if (mp.isPlayer() && i === mp.charIndex()) return;
-    if (m.solo === 'lie') { if (!h || h.kind !== 'lie') { solo[i] = null; startSolo(i, 'lie', { actId: 'hb-' + m.id }); } }
-    else if (h && h.kind === 'lie') releaseSolo(i, false);
+    const kind = m.solo;
+    if (isHoldKind(kind)) { if (!h || h.kind !== kind) { solo[i] = null; startSolo(i, kind, { actId: 'hb-' + m.id }); } }
+    else if (h && isHoldKind(h.kind)) releaseSolo(i, false);
   }
   function updateSolo(now) {
     for (let i = 0; i < 2; i++) {
@@ -5425,9 +5454,9 @@ const act = (() => {
       const moving = state.roam && (keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD') ||
         keys.has('ArrowUp') || keys.has('ArrowDown') || keys.has('ArrowLeft') || keys.has('ArrowRight'));
       if (local && h.release === null && (moving || lounge.on || lounge.cam > .01 || seaScreen.on)) releaseSolo(i, true);
-      if (h.release === null) h.down = ss(0, .72, h.t);
+      if (h.release === null) h.down = ss(0, HOLD_DOWN[h.kind], h.t);
       else {
-        const fade = 1 - ss(0, .5, (now - h.release) / 1000);
+        const fade = 1 - ss(0, HOLD_UP[h.kind], (now - h.release) / 1000);
         h.down = h.downAtRelease * fade;
         if (fade <= 0) { resetSolo(i); continue; }
       }
@@ -5475,6 +5504,26 @@ const act = (() => {
       c.shadow.scale.setScalar(1 - .3 * (jumpY / .62));
       return;
     }
+    if (h.kind === 'crouch') {
+      // deep individual crouch: hips sink low, torso folds forward, hands reach down by the knees
+      const down = h.down, now = performance.now();
+      root.rotation.set(0, yaw, 0);
+      const hip = .985 - .60 * down;
+      const leanX = .56 * down + .03 * down * Math.sin(now * .0021 + i * 1.7);
+      const leanZ = .05 * down * Math.sin(now * .0014 + i * 2.3);
+      setBody(c, hip, leanX, 0, leanZ, 0, 0, 0);
+      for (const leg of legs) plantLeg(leg, hip, .05 * down, 0, leg.s * .11 * down, 0);
+      for (const leg of legs) {
+        const a = leg.s;
+        _a.set(a * .16, .15 + .02 * Math.sin(now * .0018 + a), .40);
+        _b.set(a * .9, .25, -.45);
+        reach(leg, c, _a, _b, down);
+      }
+      c.shadow.position.set(c.px, ground + .035, c.pz);
+      c.shadow.rotation.y = yaw;
+      c.shadow.scale.setScalar(1 - .18 * down);
+      return;
+    }
     // lie flat on the back: pivot around the hips so the body settles softly onto the grass
     const down = h.down, a = down * Math.PI / 2;
     root.rotation.set(-a, yaw, 0);
@@ -5505,7 +5554,10 @@ const act = (() => {
     if (mp.active) {
       const other = mp.role === 'boy' ? 'girl' : 'boy';
       const r = mp.remote[other];
-      if (!mp.seatIds[other] || !r.hasPose || r.mode === 'lounge' || Date.now() - r.lastRx > 2200) return false;
+      // If nobody is sitting in the other seat, the partner character waits beside us as a
+      // companion — so couple actions still work when the other person is offline.
+      const companion = mp.role !== 'spec' && !mp.seatIds[other];
+      if (!companion && (!mp.seatIds[other] || !r.hasPose || r.mode === 'lounge' || Date.now() - r.lastRx > 2200)) return false;
     }
     if (!ignoreSolo && (solo[0] || solo[1])) return false;
     const [a, b] = couple.chars;
@@ -5537,7 +5589,7 @@ const act = (() => {
     if (notify && active.online && mp.isPlayer()) mp.sendAct(active, true);
   }
   function press(kind) {
-    if (kind === 'jump' || kind === 'lie') { pressSolo(kind); return; }
+    if (kind === 'jump' || isHoldKind(kind)) { pressSolo(kind); return; }
     if (mp.active && !mp.isPlayer()) return;
     if (active) { if (active.kind === kind && active.release === null) release(true); return; }
     if (KINDS[kind] && available(range)) start(null, kind);
@@ -5554,32 +5606,33 @@ const act = (() => {
   function refreshBar() {
     const mine = !mp.active || mp.isPlayer();
     const coupleLive = !!(active && active.release === null);
-    let myLie = false, myJump = false;
+    let myHold = '', myJump = false;
     if (mine) {
       if (mp.active) {
         const s = mp.isPlayer() ? solo[mp.charIndex()] : null;
-        if (s) { if (s.kind === 'lie' && s.release === null) myLie = true; else if (s.kind === 'jump') myJump = true; }
+        if (s) { if (isHoldKind(s.kind) && s.release === null) myHold = s.kind; else if (s.kind === 'jump') myJump = true; }
       } else {
-        for (const s of solo) if (s) { if (s.kind === 'lie' && s.release === null) myLie = true; else if (s.kind === 'jump') myJump = true; }
+        for (const s of solo) if (s) { if (isHoldKind(s.kind) && s.release === null) myHold = s.kind; else if (s.kind === 'jump') myJump = true; }
       }
     }
     let show = false, mode = '';
     if (mine && coupleLive) { show = true; mode = 'c:' + active.kind; }
-    else if (mine && myLie) { show = true; mode = 's:lie'; }
+    else if (mine && myHold) { show = true; mode = 's:' + myHold; }
     else if (mine && !active && soloAvailable()) { const anyJump = !!((solo[0] && solo[0].kind === 'jump') || (solo[1] && solo[1].kind === 'jump')); show = true; mode = 'menu:' + (available(range, anyJump) ? 'all' : 'solo'); }
     if (bar.hidden === show) bar.hidden = !show;
     if (!show) { if (bar.dataset.mode) bar.dataset.mode = ''; return; }
     if (bar.dataset.mode === mode) return;
     bar.dataset.mode = mode;
-    const coupleMode = mode.startsWith('c:'), stopMode = coupleMode || mode === 's:lie', showAll = mode === 'menu:all';
+    const coupleMode = mode.startsWith('c:'), stopMode = coupleMode || myHold !== '', showAll = mode === 'menu:all';
     for (const k in buttons) {
-      const soloBtn = k === 'jump' || k === 'lie';
+      const soloBtn = k === 'jump' || k === 'lie' || k === 'crouch';
       buttons[k].hidden = stopMode || (!soloBtn && !showAll);
-      buttons[k].classList.toggle('on', soloBtn && mode !== 's:lie' && (k === 'jump' ? myJump : false));
+      buttons[k].classList.toggle('on', soloBtn && !stopMode && k === 'jump' && myJump);
     }
     stopBtn.hidden = !stopMode;
     if (coupleMode && active) { stopLabel.textContent = KINDS[active.kind].stop; stopKey.textContent = KINDS[active.kind].key; }
     else if (mode === 's:lie') { stopLabel.textContent = 'Stand up'; stopKey.textContent = 'X'; }
+    else if (mode === 's:crouch') { stopLabel.textContent = 'Stand up'; stopKey.textContent = 'C'; }
   }
   function update() {
     if (cameraOffset) { camera.position.copy(pos); camera.quaternion.copy(rotation); cameraOffset = false; }
@@ -5626,7 +5679,7 @@ const act = (() => {
   }
   stopBtn.addEventListener('click', () => {
     if (active) { if (active.release === null) release(true); }
-    else press('lie');
+    else press(solo.some(h => h && h.kind === 'crouch' && h.release === null) ? 'crouch' : 'lie');
   });
 
   // deterministic test hooks: jump the active timeline (couple action) or an individual action to `sec` seconds
@@ -5779,6 +5832,24 @@ const mp = (() => {
   const subEl = document.getElementById('mpSub');
   let lastUiKey = '';
   function otherSeated(role) { return !!(S.seatIds[role] && S.seatIds[role] !== S.cid); }
+
+  /* ---------- first-visit picker: when nobody else is online, choose Boy or Girl ---------- */
+  const picker = document.getElementById('rolePicker');
+  function hidePicker() { if (picker && !picker.hidden) picker.hidden = true; }
+  function openPicker() {
+    if (!picker) return false;
+    if (picker.hidden) picker.hidden = false;
+    const first = picker.querySelector('.rp-choice');
+    if (first) setTimeout(() => { try { if (picker && !picker.hidden) first.focus(); } catch (e) {} }, 60);
+    return true;
+  }
+  if (picker) picker.querySelectorAll('[data-role]').forEach((b) => b.addEventListener('click', () => {
+    if (S.roleLocked) return;
+    hidePicker();
+    try { tap.play(1); } catch (e) {}
+    assignRole(b.dataset.role);
+  }));
+
   function refreshRoleUI() {
     if (!panel) return;
     if (S.disabled) { panel.classList.add('hidden'); return; }
@@ -5920,6 +5991,29 @@ const mp = (() => {
     c.pz += (z-c.pz)*blend;
     const turnBlend = teleport ? 1 : 1-Math.exp(-frameDt*32);
     c.yaw += Math.atan2(Math.sin(yaw-c.yaw),Math.cos(yaw-c.yaw))*turnBlend;
+  }
+
+  // When nobody else is online in the other seat, the partner character becomes an idle
+  // companion: it eases to its side of the same formation the solo couple uses, so couple
+  // actions still work without another player.
+  function followCompanion(c, i, dt) {
+    const lc = couple.chars && couple.chars[S.charIndex()];
+    if (!lc) return;
+    const yaw = lc.yaw;
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const wantWalk = S.local.mode === 'walk' || S.local.mode === 'run';
+    c.trailSm += ((wantWalk ? 1 : 0) - c.trailSm) * (1 - Math.exp(-dt * (wantWalk ? 4.6 : 2.4)));
+    const back = c.lead - c.trail * c.trailSm;
+    const tx = lc.px + rx * c.side + fx * back;
+    const tz = lc.pz + rz * c.side + fz * back;
+    const far = Math.hypot(tx - c.px, tz - c.pz) > 4;
+    const kp = far ? 1 : 1 - Math.exp(-dt * c.rate);
+    c.px += (tx - c.px) * kp;
+    c.pz += (tz - c.pz) * kp;
+    const lookNow = c.look * (wantWalk ? 0.55 : 2.4);
+    let dyaw = (yaw + lookNow) - c.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+    c.yaw += dyaw * (1 - Math.exp(-dt * c.turnRate));
   }
 
   // Only edits and existing heartbeats carry climate data. Each slider has
@@ -6137,6 +6231,7 @@ const mp = (() => {
   /* ---------- seat assignment (first opener = boy, second = girl) ---------- */
   function assignRole(role) {
     const prev = S.role;
+    hidePicker();
     if (act && act.cancelMine) act.cancelMine();     // a seat change ends any individual jump / lie
     S.role = role; S.roleLocked = true;
     // leaving a lounger / seat: stand up first (no-op unless this browser was lying down)
@@ -6164,6 +6259,11 @@ const mp = (() => {
   function decideRoleInitial() {
     if (S.roleLocked) return;
     const now = Date.now(); prunePeers(now); recomputeSeats();
+    if (!S.seatIds.boy && !S.seatIds.girl) {
+      // Nobody else is online in this room: let the visitor choose Boy or Girl before entering.
+      if (openPicker()) return;
+      assignRole('boy'); return;
+    }
     if (!S.seatIds.boy) assignRole('boy');
     else if (!S.seatIds.girl) assignRole('girl');
     else assignRole('spec');
@@ -6220,6 +6320,7 @@ const mp = (() => {
   let decideTimer = 0;
   function setOffline() {
     S.connected = false; S.active = false; S.role = 'offline'; S.roleLocked = true; S.autoEntered = false;
+    hidePicker();
     refreshRoleUI();
   }
   function scheduleReconnect() {
@@ -6338,6 +6439,9 @@ const mp = (() => {
         } else {
           if (seated && R.hasPose) {
             followRemote(c,R,stamp,dt);
+          } else if (S.isPlayer() && couple.chars[S.charIndex()]) {
+            // nobody is online in the other seat: the partner waits beside us as a companion
+            followCompanion(c, i, dt);
           } else {
             const sp=S.spawn[i], k=1-Math.exp(-dt*3.5);
             c.px += (sp.x-c.px)*k;
