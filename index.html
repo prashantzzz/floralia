@@ -357,7 +357,7 @@
   <div class="rp-inner">
     <div class="rp-title" id="rolePickerTitle">Floralia</div>
     <div class="rp-sub">a year in bloom</div>
-    <p class="rp-note">Nobody else is in the garden right now. Choose who you want to be before you step in — your partner will join you when someone arrives.</p>
+    <p class="rp-note">Nobody else is in the garden right now. Choose who you want to be before you step in — your partner character will keep you company until someone else arrives.</p>
     <div class="rp-choices">
       <button class="rp-choice boy" type="button" data-role="boy" title="Enter the garden as the Boy">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2.4a4.7 4.7 0 1 0 0 9.4 4.7 4.7 0 0 0 0-9.4zm-6.3 12.4c0-1.6 2.1-2.8 6.3-2.8s6.3 1.2 6.3 2.8v6.8H5.7z"/></svg>
@@ -5556,7 +5556,7 @@ const act = (() => {
       const r = mp.remote[other];
       // If nobody is sitting in the other seat, the partner character waits beside us as a
       // companion — so couple actions still work when the other person is offline.
-      const companion = mp.role !== 'spec' && !mp.seatIds[other];
+      const companion = (mp.role === 'boy' || mp.role === 'girl') && !mp.seatIds[other];
       if (!companion && (!mp.seatIds[other] || !r.hasPose || r.mode === 'lounge' || Date.now() - r.lastRx > 2200)) return false;
     }
     if (!ignoreSolo && (solo[0] || solo[1])) return false;
@@ -5618,7 +5618,11 @@ const act = (() => {
     let show = false, mode = '';
     if (mine && coupleLive) { show = true; mode = 'c:' + active.kind; }
     else if (mine && myHold) { show = true; mode = 's:' + myHold; }
-    else if (mine && !active && soloAvailable()) { const anyJump = !!((solo[0] && solo[0].kind === 'jump') || (solo[1] && solo[1].kind === 'jump')); show = true; mode = 'menu:' + (available(range, anyJump) ? 'all' : 'solo'); }
+    else if (mine && !active && soloAvailable()) {
+      const anyJump = !!((solo[0] && solo[0].kind === 'jump') || (solo[1] && solo[1].kind === 'jump'));
+      // while roaming, keep the action bar to individual actions only (couple hotkeys still work)
+      show = true; mode = 'menu:' + (!state.roam && available(range, anyJump) ? 'all' : 'solo');
+    }
     if (bar.hidden === show) bar.hidden = !show;
     if (!show) { if (bar.dataset.mode) bar.dataset.mode = ''; return; }
     if (bar.dataset.mode === mode) return;
@@ -5678,8 +5682,11 @@ const act = (() => {
     btn.addEventListener('click', () => press(btn.dataset.act));
   }
   stopBtn.addEventListener('click', () => {
-    if (active) { if (active.release === null) release(true); }
-    else press(solo.some(h => h && h.kind === 'crouch' && h.release === null) ? 'crouch' : 'lie');
+    if (active) { if (active.release === null) release(true); return; }
+    for (const i of myIndices()) {
+      const h = solo[i];
+      if (h && isHoldKind(h.kind) && h.release === null) releaseSolo(i, true);
+    }
   });
 
   // deterministic test hooks: jump the active timeline (couple action) or an individual action to `sec` seconds
@@ -5835,9 +5842,13 @@ const mp = (() => {
 
   /* ---------- first-visit picker: when nobody else is online, choose Boy or Girl ---------- */
   const picker = document.getElementById('rolePicker');
-  function hidePicker() { if (picker && !picker.hidden) picker.hidden = true; }
+  let pickerPending = false;
+  function hidePicker() { pickerPending = false; if (picker && !picker.hidden) picker.hidden = true; }
   function openPicker() {
     if (!picker) return false;
+    const g = window.__garden;
+    if (g && !g.ready) { pickerPending = true; return true; }   // show it once the loading screen is done
+    pickerPending = false;
     if (picker.hidden) picker.hidden = false;
     const first = picker.querySelector('.rp-choice');
     if (first) setTimeout(() => { try { if (picker && !picker.hidden) first.focus(); } catch (e) {} }, 60);
@@ -6000,13 +6011,15 @@ const mp = (() => {
     const lc = couple.chars && couple.chars[S.charIndex()];
     if (!lc) return;
     const yaw = lc.yaw;
+    // use the freshest local position (roam.pos updates before the character loop for both roles)
+    const lx = state.roam ? roam.pos.x : lc.px, lz = state.roam ? roam.pos.z : lc.pz;
+    const wantWalk = state.roam ? (roam.moving || 0) > 0.05 : (S.local.mode === 'walk' || S.local.mode === 'run');
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     const rx = Math.cos(yaw), rz = -Math.sin(yaw);
-    const wantWalk = S.local.mode === 'walk' || S.local.mode === 'run';
     c.trailSm += ((wantWalk ? 1 : 0) - c.trailSm) * (1 - Math.exp(-dt * (wantWalk ? 4.6 : 2.4)));
     const back = c.lead - c.trail * c.trailSm;
-    const tx = lc.px + rx * c.side + fx * back;
-    const tz = lc.pz + rz * c.side + fz * back;
+    const tx = lx + rx * c.side + fx * back;
+    const tz = lz + rz * c.side + fz * back;
     const far = Math.hypot(tx - c.px, tz - c.pz) > 4;
     const kp = far ? 1 : 1 - Math.exp(-dt * c.rate);
     c.px += (tx - c.px) * kp;
@@ -6199,6 +6212,8 @@ const mp = (() => {
         const ts = +m.scrTs || 0, by = String(m.scrBy || m.id);
         if (S.isPlayer() && ts > 0 && (ts > S.scrTs || (ts === S.scrTs && by > S.scrBy))) { S.scrTs = ts; S.scrBy = by; adoptScr(m.scr); }
       }
+      // someone else took a seat while our picker is open: take the remaining seat automatically
+      if (!S.roleLocked && picker && !picker.hidden && (S.seatIds.boy || S.seatIds.girl)) decideRoleInitial();
       refreshRoleUI();
     } else if (topic === T_BYE) {
       S.peers.delete(m.id); prunePeers(now); recomputeSeats(); refreshRoleUI();
@@ -6300,7 +6315,10 @@ const mp = (() => {
     if (!g || !g.ready || !couple.ready) return;
     if (!S.autoEntered) { S.autoEntered = true; if (!state.roam) enterRoam(false); }
   }
-  S.onGardenReady = () => { syncView(); refreshRoleUI(); };
+  S.onGardenReady = () => {
+    if (pickerPending) decideRoleInitial();
+    syncView(); refreshRoleUI();
+  };
 
   // called by the lounge module when this browser's character lies down / gets up
   S.setLocalPose = (x, z, yaw, mode) => {
@@ -6434,12 +6452,16 @@ const mp = (() => {
         // ---------- somebody else's character: eased toward the pose they publish ----------
         const R = S.remote[role];
         const seated = !!(S.seatIds[role] && S.seatIds[role] !== S.cid);
+        const companion = !seated && S.isPlayer();
         if (seated && R.hasPose && R.mode === 'lounge') {
+          lounge.reclineChar(i, c, dt, 1 - Math.exp(-dt * 3.8));
+        } else if (companion && lounge.mpLying(S.charIndex())) {
+          // our player is lounging on the beach: the companion rests on the other lounger
           lounge.reclineChar(i, c, dt, 1 - Math.exp(-dt * 3.8));
         } else {
           if (seated && R.hasPose) {
             followRemote(c,R,stamp,dt);
-          } else if (S.isPlayer() && couple.chars[S.charIndex()]) {
+          } else if (companion && couple.chars[S.charIndex()]) {
             // nobody is online in the other seat: the partner waits beside us as a companion
             followCompanion(c, i, dt);
           } else {
@@ -6602,8 +6624,8 @@ const lounge = (() => {
   }
 
   const spots = [
-    { s: 41.0, t: -1.75 },   // boy (left)
-    { s: 41.0, t: 1.35 },    // partner (right)
+    { s: 41.0, t: -1.05 },   // boy (left)
+    { s: 41.0, t: 0.65 },    // partner (right)
   ];
   const loungers = spots.map((q) => makeLounger(q.s, q.t));
   S.loungers = loungers;
